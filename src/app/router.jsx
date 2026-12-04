@@ -14,6 +14,9 @@ import ResetPasswordPage from "../pages/auth/ResetPasswordPage";
 import PaymentCallbackPage from "../pages/auth/PaymentCallbackPage";
 import CheckoutPage from "../pages/CheckoutPage";
 import DashboardPage from "../pages/DashboardPage";
+import PremiumPage from "../pages/PremiumPage";
+import AiConciergePage from "../pages/AiConciergePage";
+import SubscriptionCallbackPage from "../pages/SubscriptionCallbackPage";
 import SavedEventsPage from "../pages/SavedEventsPage";
 import ProfilePage from "../pages/ProfilePage";
 import SettingsPage from "../pages/SettingsPage";
@@ -39,6 +42,8 @@ export default function AppRouter() {
       <Route element={<ProtectedRoute />}>
         <Route element={<DashboardLayout />}>
           <Route path="dashboard" element={<DashboardPage />} />
+          <Route path="premium" element={<PremiumPage />} />
+          <Route path="ai-concierge" element={<AiConciergePage />} />
           <Route path="saved-events" element={<SavedEventsPage />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="settings" element={<SettingsPage />} />
@@ -59,6 +64,9 @@ export default function AppRouter() {
         <Route path="forgot-password" element={<ForgotPasswordPage />} />
         <Route path="reset-password" element={<ResetPasswordPage />} />
         <Route path="payment/callback" element={<PaymentCallbackPage />} />
+        <Route element={<ProtectedRoute />}>
+          <Route path="premium/callback" element={<SubscriptionCallbackPage />} />
+        </Route>
 
         <Route element={<ProtectedRoute />}>
           <Route path="organiser/apply" element={<OrganiserApplyPage />} />
