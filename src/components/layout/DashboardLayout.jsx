@@ -17,6 +17,7 @@ import {
   User,
   Users,
 } from "lucide-react";
+import BrandLogo from "../common/BrandLogo";
 import { useAuth } from "../../context/useAuth";
 import { notificationService } from "../../services/gateTix";
 import { initials } from "../../utils/format";
@@ -101,14 +102,11 @@ export default function DashboardLayout() {
   return (
     <div className="dash-app">
       <aside className="dash-sidebar">
-        <Link to="/dashboard" className="dash-brand" aria-label="GateTix dashboard home">
-          <span className="dash-brand-mark">
-            <Ticket size={19} />
-          </span>
-          <span className="dash-brand-name">
-            Gate<span>tix</span>
-          </span>
-        </Link>
+        <BrandLogo
+          to="/dashboard"
+          className="dash-brand"
+          label="GateTix dashboard home"
+        />
 
         <nav className="dash-nav" aria-label="Dashboard navigation">
           {PRIMARY_LINKS.map((link) => {
@@ -175,12 +173,12 @@ export default function DashboardLayout() {
 
       <div className="dash-body">
         <header className="dash-topbar">
-          <Link to="/dashboard" className="dash-top-brand" aria-label="GateTix home">
-            <span className="dash-brand-mark">
-              <Ticket size={17} />
-            </span>
-            Gate<span>tix</span>
-          </Link>
+          <BrandLogo
+            to="/dashboard"
+            size="sm"
+            className="dash-top-brand"
+            label="GateTix home"
+          />
 
           <form className="dash-search" role="search" onSubmit={handleSearch}>
             <Search size={18} />
@@ -243,7 +241,7 @@ export default function DashboardLayout() {
           </div>
         </header>
 
-        <main className="dash-main">
+        <main key={location.pathname} className="dash-main page-enter">
           <Outlet />
         </main>
       </div>

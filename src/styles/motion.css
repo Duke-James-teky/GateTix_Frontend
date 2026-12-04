@@ -1,0 +1,283 @@
+/* ==========================================================================
+   GateTix motion layer
+   A little life where the eye already goes: page entrances, the home hero,
+   cards, menus, dialogs and tickets. Everything is CSS decoration that ends in
+   the element's normal state, so it never blocks a hover, a click or a layout.
+   Visitors who ask for reduced motion get none of it.
+   ========================================================================== */
+
+@keyframes gt-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes gt-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes gt-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ------------------------------------------------------------ route change */
+.page-enter {
+  animation: gt-rise 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* ------------------------------------------------------------------- hero */
+.home-hero-glow {
+  animation: gt-glow-pulse 9s ease-in-out infinite alternate;
+}
+
+@keyframes gt-glow-pulse {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.hero-kicker-dot {
+  animation: gt-live-dot 2.6s ease-in-out infinite;
+}
+
+@keyframes gt-live-dot {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(74, 222, 159, 0.34);
+  }
+  60% {
+    box-shadow: 0 0 0 7px rgba(74, 222, 159, 0);
+  }
+}
+
+.home-hero-copy > * {
+  animation: gt-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.home-hero-copy > :nth-child(1) {
+  animation-delay: 0.04s;
+}
+
+.home-hero-copy > :nth-child(2) {
+  animation-delay: 0.12s;
+}
+
+.home-hero-copy > :nth-child(3) {
+  animation-delay: 0.2s;
+}
+
+.home-hero-copy > :nth-child(4) {
+  animation-delay: 0.28s;
+}
+
+.home-hero-copy > :nth-child(5) {
+  animation-delay: 0.36s;
+}
+
+.home-hero-copy > :nth-child(6) {
+  animation-delay: 0.44s;
+}
+
+/* Posters carry their own tilt, so they only fade. */
+.hero-poster {
+  animation: gt-fade 0.85s ease backwards;
+}
+
+.hero-poster-1 {
+  animation-delay: 0.22s;
+}
+
+.hero-poster-2 {
+  animation-delay: 0.34s;
+}
+
+.hero-poster-3 {
+  animation-delay: 0.46s;
+}
+
+.hero-collage-label {
+  animation: gt-fade 0.8s 0.6s ease backwards;
+}
+
+/* ------------------------------------------------------------------ cards */
+.event-grid > * {
+  animation: gt-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.event-grid > :nth-child(2) {
+  animation-delay: 0.06s;
+}
+
+.event-grid > :nth-child(3) {
+  animation-delay: 0.12s;
+}
+
+.event-grid > :nth-child(4) {
+  animation-delay: 0.18s;
+}
+
+.event-grid > :nth-child(5) {
+  animation-delay: 0.24s;
+}
+
+.event-grid > :nth-child(6) {
+  animation-delay: 0.3s;
+}
+
+.category-card {
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.category-card:hover {
+  transform: translateY(-4px);
+}
+
+/* A light sweep across primary buttons on hover. */
+.button-primary {
+  position: relative;
+  overflow: hidden;
+}
+
+.button-primary::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.24) 50%,
+    transparent 80%
+  );
+  transform: translateX(-130%);
+}
+
+.button-primary:hover::after {
+  animation: gt-sheen 0.75s ease;
+}
+
+@keyframes gt-sheen {
+  to {
+    transform: translateX(130%);
+  }
+}
+
+/* --------------------------------------------------------------- auth/modal */
+.auth-card {
+  animation: gt-pop 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.auth-showcase-copy {
+  animation: gt-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.auth-collage {
+  animation: gt-fade 0.9s 0.15s ease backwards;
+}
+
+.modal-overlay {
+  animation: gt-fade 0.2s ease backwards;
+}
+
+.modal {
+  animation: gt-pop 0.26s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* ------------------------------------------------------------ menus/alerts */
+.account-dropdown,
+.dash-account-menu {
+  animation: gt-fade 0.16s ease backwards;
+}
+
+.mobile-nav {
+  animation: gt-fade 0.18s ease backwards;
+}
+
+.alert {
+  animation: gt-rise 0.3s ease backwards;
+}
+
+.notification-item {
+  animation: gt-rise 0.35s ease backwards;
+}
+
+/* ------------------------------------------------------------------ tickets */
+.ticket-pass {
+  animation: gt-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.ticket-list > :nth-child(2) {
+  animation-delay: 0.08s;
+}
+
+.ticket-list > :nth-child(3) {
+  animation-delay: 0.16s;
+}
+
+/* --------------------------------------------------------------- dashboard */
+.dash-hero {
+  animation: gt-rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.dash-card {
+  animation: gt-rise 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.dash-grid .dash-card:nth-child(2) {
+  animation-delay: 0.07s;
+}
+
+.dash-grid .dash-card:nth-child(3) {
+  animation-delay: 0.14s;
+}
+
+/* ------------------------------------------------------------------- quiet */
+@media (prefers-reduced-motion: reduce) {
+  .page-enter,
+  .home-hero-glow,
+  .hero-kicker-dot,
+  .home-hero-copy > *,
+  .hero-poster,
+  .hero-collage-label,
+  .event-grid > *,
+  .auth-card,
+  .auth-showcase-copy,
+  .auth-collage,
+  .modal-overlay,
+  .modal,
+  .account-dropdown,
+  .dash-account-menu,
+  .mobile-nav,
+  .alert,
+  .notification-item,
+  .ticket-pass,
+  .dash-hero,
+  .dash-card,
+  .button-primary::after {
+    animation: none !important;
+  }
+
+  .category-card {
+    transition: none;
+  }
+}

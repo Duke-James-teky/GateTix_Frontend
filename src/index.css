@@ -13,8 +13,11 @@
   --border: rgba(174, 190, 220, .14);
   --muted: #9aa8bf;
   --text: #edf1f8;
-  --purple: #9875ff;
-  --purple-dark: #7754e8;
+  --brand: #7c5bff;
+  --brand-deep: #6743ee;
+  --brand-lavender: #c3b2ff;
+  --purple: var(--brand);
+  --purple-dark: var(--brand-deep);
   --green: #5ce0ad;
   --danger: #ff6b6b;
 }
@@ -30,10 +33,6 @@ button { cursor: pointer; }
 /* navbar */
 .navbar { position: sticky; top: 0; z-index: 20; background: rgba(11,17,32,.88); backdrop-filter: blur(16px); border-bottom: 1px solid var(--border); }
 .navbar-inner { min-height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
-.brand { display: inline-flex; align-items: center; gap: 10px; font: 800 22px Manrope, sans-serif; letter-spacing: -.8px; }
-.brand-mark { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 11px; color: #fff; background: linear-gradient(135deg, #9d7cff, #6848d8); }
-.brand-mark-sm { width: 26px; height: 26px; border-radius: 8px; }
-.brand-accent { color: var(--purple); }
 .nav-links, .nav-actions { display: flex; align-items: center; gap: 22px; }
 .nav-links a { color: var(--muted); font-size: 14px; }
 .nav-links a.active, .nav-links a:hover { color: #fff; }

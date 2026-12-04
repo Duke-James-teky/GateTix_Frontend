@@ -104,23 +104,6 @@ h4 {
   gap: 28px;
 }
 
-.brand {
-  font-size: 23px;
-  letter-spacing: -1px;
-}
-
-.brand-mark {
-  width: 38px;
-  height: 38px;
-  border-radius: 12px;
-  background: linear-gradient(145deg, #a78cff, #6743ee);
-  box-shadow: 0 8px 24px rgba(108, 70, 245, 0.35);
-}
-
-.brand-accent {
-  color: #b6a2ff;
-}
-
 .nav-links {
   gap: 26px;
 }
@@ -2228,15 +2211,6 @@ h4 {
 
   .nav-actions {
     gap: 5px;
-  }
-
-  .brand {
-    font-size: 20px;
-  }
-
-  .brand-mark {
-    width: 34px;
-    height: 34px;
   }
 
   .nav-actions .button {

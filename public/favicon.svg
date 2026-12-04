@@ -1,5 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="16" fill="#101827"/>
-  <path d="M18 18h28v8H27v7h16v8H27v7h-9z" fill="#8B5CF6"/>
-  <circle cx="47" cy="46" r="5" fill="#22C55E"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="GateTix">
+  <defs>
+    <linearGradient id="gateTixMark" x1="4" y1="2" x2="60" y2="62" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8f6dff" />
+      <stop offset="1" stop-color="#6340ee" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="19" fill="url(#gateTixMark)" />
+  <g
+    transform="translate(2.86 2.86) scale(2.43)"
+    fill="none"
+    stroke="#ffffff"
+    stroke-width="1.45"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  >
+    <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+    <path d="M13 5v2M13 17v2M13 11v2" />
+  </g>
 </svg>
