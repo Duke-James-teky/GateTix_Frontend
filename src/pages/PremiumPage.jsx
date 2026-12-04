@@ -45,7 +45,7 @@ export default function PremiumPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  const current = overview?.[audience] || null;
+  const current = overview?.[audience] || overview?.history?.find((item) => item.audience === audience && ["active", "expired"].includes(item.status)) || null;
   const currentCredits = overview?.credits?.[audience] || null;
   const isOrganiser = user?.role === "organiser" || user?.role === "admin";
   const visiblePlans = useMemo(
