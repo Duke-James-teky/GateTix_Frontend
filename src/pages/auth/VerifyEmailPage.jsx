@@ -51,9 +51,9 @@ export default function VerifyEmailPage() {
     return () => window.clearTimeout(timer);
   }, [cooldown]);
 
-  async function handleSubmit(event) {
+  async function handleSubmit(event, submittedCode = code) {
     event?.preventDefault();
-    if (code.length !== 6) {
+    if (submittedCode.length !== 6) {
       setError("Enter all six digits from your verification email.");
       return;
     }
@@ -63,7 +63,7 @@ export default function VerifyEmailPage() {
     setSubmitting(true);
 
     try {
-      await authService.verifyEmail({ email, code });
+      await authService.verifyEmail({ email, code: submittedCode });
       setStatus("verified");
     } catch (err) {
       setError(readErrorMessage(err));
@@ -176,7 +176,7 @@ export default function VerifyEmailPage() {
         <OtpInput
           value={code}
           onChange={setCode}
-          onComplete={() => handleSubmit()}
+          onComplete={(completeCode) => handleSubmit(undefined, completeCode)}
           disabled={submitting}
           autoFocus={Boolean(email)}
         />
