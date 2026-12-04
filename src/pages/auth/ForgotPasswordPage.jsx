@@ -22,7 +22,7 @@ export default function ForgotPasswordPage() {
     try {
       await authService.forgotPassword({ email });
       setSuccess(
-        "If an eligible account exists for that address, a reset link is on its way. It expires in 10 minutes and works once. Asking again sends a fresh link and cancels the old one.",
+        "If an eligible account exists for that address, a reset link is on its way. Each link expires in 30 minutes and works once. Requesting another link will not cancel earlier unexpired links; after one reset succeeds, all remaining links are cancelled.",
       );
     } catch (err) {
       setError(readErrorMessage(err));
