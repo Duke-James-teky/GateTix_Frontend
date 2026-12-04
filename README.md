@@ -82,6 +82,14 @@ A production build requires `VITE_API_BASE_URL` to be set to the deployed API UR
 
 The current source includes event discovery and details, account registration/login and email/password flows, attendee dashboard and tickets, orders and checkout, saved events, notifications, waitlists, organiser applications and studio, admin pages, communities, crew, and promoter/agent pages. Availability of each feature still depends on the corresponding backend route, permissions, database state, and configured third-party services.
 
+## Membership and AI integration
+
+The review branch includes authenticated membership pages at `/premium` and `/ai-concierge`. Subscription plans, membership overview, payment history, AI credit balances, usage history, start/verify/cancel/renew actions, and the AI concierge are called through the shared API service. Paid checkout redirects to the backend-provided authorization URL and returns to `/premium/callback`, where the backend verifies the payment reference. The browser never treats a redirect as proof of payment.
+
+The AI concierge UI is available, but the backend AI provider is disabled by default. It will remain unavailable until the backend is deliberately configured with a supported provider and key. Do not put AI provider keys or payment secrets in frontend variables. The current backend exposes the concierge endpoint; other AI planning/marketing/analytics schemas are not yet exposed as complete API workflows and are not presented as working UI features.
+
+For development, use the backend's simulated payment mode or Paystack test mode only. No live payment keys are supported by the backend.
+
 ## Known backend-dependent limitations
 
 The original Freebuff handoff notes identified these as unavailable or incomplete on the backend at that time: community posts/comments, public organiser profiles, event galleries, admin community/payment/crew moderation, organiser attendee CSV export, and a promoter directory for organiser tier assignment. The frontend must not present these as complete until matching backend endpoints and permissions exist and have been tested. Re-check the live backend `/docs` before enabling those workflows.
