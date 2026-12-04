@@ -9,17 +9,15 @@ import "../styles/subscriptions.css";
 export default function SubscriptionCallbackPage() {
   usePageTitle("Confirm membership payment");
   const [params] = useSearchParams();
-  const [status, setStatus] = useState("checking");
-  const [message, setMessage] = useState("Confirming your payment with GateTix…");
+  const reference = params.get("reference") || params.get("trxref");
+  const [status, setStatus] = useState(reference ? "checking" : "error");
+  const [message, setMessage] = useState(reference
+    ? "Confirming your payment with GateTix…"
+    : "We could not find a payment reference. Check your membership page before trying again.");
 
   useEffect(() => {
     let active = true;
-    const reference = params.get("reference") || params.get("trxref");
-    if (!reference) {
-      setStatus("error");
-      setMessage("We could not find a payment reference. Check your membership page before trying again.");
-      return undefined;
-    }
+    if (!reference) return undefined;
     subscriptionService.verify(reference)
       .then(() => {
         if (!active) return;
@@ -32,7 +30,7 @@ export default function SubscriptionCallbackPage() {
         setMessage(readErrorMessage(error));
       });
     return () => { active = false; };
-  }, [params]);
+  }, [reference]);
 
   return <main className="subscription-callback">
     {status === "checking" ? <LoaderCircle className="spin" size={38}/> :
