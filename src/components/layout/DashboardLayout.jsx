@@ -12,6 +12,7 @@ import {
   LifeBuoy,
   LogOut,
   Search,
+  Sparkles,
   Settings,
   Ticket,
   User,
@@ -27,6 +28,8 @@ const PRIMARY_LINKS = [
   { to: "/events", label: "Discover Events", icon: Compass },
   { to: "/my-tickets", label: "My Tickets", icon: Ticket },
   { to: "/orders", label: "Orders & Payments", icon: CreditCard },
+  { to: "/premium", label: "Membership", icon: Crown },
+  { to: "/ai-concierge", label: "AI Concierge", icon: Sparkles },
   { to: "/saved-events", label: "Saved Events", icon: Heart },
   { to: "/agents", label: "Referrals", icon: Users },
 ];
@@ -150,7 +153,7 @@ export default function DashboardLayout() {
           <Crown size={22} />
           <strong>Unlock more with GateTix Premium</strong>
           <p>Exclusive features, better insights and promotion for your events.</p>
-          <Link to="/contact" className="dash-premium-button">
+          <Link to="/premium" className="dash-premium-button">
             Go Premium
           </Link>
         </div>
