@@ -9,6 +9,7 @@ import "./styles/site.css";
 import "./styles/dashboard.css";
 import "./styles/brand.css";
 import "./styles/motion.css";
+import "./styles/subscriptions.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
