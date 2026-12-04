@@ -190,6 +190,17 @@ export default function PremiumPage() {
         ) : <p className="membership-empty">No active plans are available for this account type yet. An administrator may need to seed the free baseline plans.</p>}
       </section>
 
+      <section className="membership-records">
+        <div className="membership-section-heading"><div><span className="membership-kicker">ACCOUNT ACTIVITY</span><h2>Payment history</h2></div></div>
+        {overview?.payments?.length ? <div className="membership-table-wrap"><table className="membership-table">
+          <thead><tr><th>Reference</th><th>Date</th><th>Amount</th><th>Provider</th><th>Status</th></tr></thead>
+          <tbody>{overview.payments.slice(0, 8).map((payment) => <tr key={payment.id}>
+            <td>{payment.reference}</td><td>{dateLabel(payment.created_at)}</td>
+            <td>{money(payment.amount_minor, payment.currency)}</td><td>{payment.provider}</td>
+            <td><span className={`membership-status status-${payment.status}`}>{payment.status}</span></td>
+          </tr>)}</tbody>
+        </table></div> : <p className="membership-empty">No subscription payments have been recorded yet.</p>}
+      </section>
       <p className="membership-footnote">Payments are initiated and verified by the GateTix backend. During this rollout, only simulated or Paystack test-mode payments are supported. A successful checkout is not confirmed until the backend verifies it.</p>
     </main>
   );
