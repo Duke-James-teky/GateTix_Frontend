@@ -1,6 +1,19 @@
 // Every path here is verified against the GateTix FastAPI OpenAPI schema.
 // The API prefix is /api/v1 and is configured with VITE_API_BASE_URL.
 export const endpoints = {
+  subscriptions: {
+    plans: "/subscriptions/plans",
+    me: "/subscriptions/me",
+    history: "/subscriptions/history",
+    payments: "/subscriptions/payments",
+    credits: (audience) => `/subscriptions/credits/${audience}`,
+    usage: "/subscriptions/usage",
+    concierge: "/subscriptions/ai/concierge",
+    start: "/subscriptions/start",
+    verify: "/subscriptions/verify",
+    cancel: (subscriptionId) => `/subscriptions/${subscriptionId}/cancel`,
+    renew: (subscriptionId) => `/subscriptions/${subscriptionId}/renew`,
+  },
   auth: {
     register: "/auth/register",
     verifyEmail: "/auth/verify-email",
