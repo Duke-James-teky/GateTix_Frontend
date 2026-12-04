@@ -48,21 +48,26 @@ export function readErrorMessage(error) {
   }
   if (typeof data?.message === "string" && data.message.trim()) return data.message;
 
+  if (error.code === "ECONNABORTED" || error.code === "ETIMEDOUT") {
+    return "GateTix is taking longer than usual to respond. The server may be waking up after inactivity; please wait a moment and try again.";
+  }
   if (!error.response) {
-    return "Cannot reach the GateTix server. Check that the backend is running and try again.";
+    return "Cannot reach the GateTix server. Check your connection and try again.";
   }
   if (error.response.status === 429) {
     return "Too many attempts. Please wait a moment and try again.";
   }
-  if (error.response.status === 503) {
-    return "This service is temporarily unavailable. Please try again shortly.";
+  if (error.response.status === 502 || error.response.status === 503) {
+    return "GateTix is waking up or temporarily unavailable. Please wait a moment and try again.";
   }
   return "Something went wrong. Please try again.";
 }
 
 export const api = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 25000,
+  // Render Free services can take about a minute to wake after inactivity.
+  // Keep this above the documented cold-start window without replaying requests.
+  timeout: 70000,
   withCredentials: true,
   headers: { "Content-Type": "application/json" },
 });
