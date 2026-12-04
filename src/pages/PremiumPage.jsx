@@ -156,7 +156,9 @@ export default function PremiumPage() {
 
       <section className="membership-plans">
         <div className="membership-section-heading">
-          <div><span className="membership-kicker">CHOOSE YOUR PLAN</span><h2>Plans built around you</h2></div>
+          <div><span className="membership-kicker">CHOOSE YOUR PLAN</span><h2>Plans built around you</h2>
+            {!isOrganiser && <p className="membership-apply-note">Want organiser membership? <Link to="/organiser/apply">Apply to become an organiser</Link> first.</p>}
+          </div>
           <div className="membership-controls">
             {isOrganiser && <div className="membership-toggle" aria-label="Plan audience">
               <button type="button" className={audience === "attendee" ? "selected" : ""} onClick={() => setAudience("attendee")}>Attendee</button>
