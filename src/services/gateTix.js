@@ -161,3 +161,32 @@ export const insightService = {
     request({ method: "get", url: endpoints.insights.organiser, params: buildQuery(params) }),
   admin: () => request({ method: "get", url: endpoints.insights.admin }),
 };
+
+
+// ---------------------------------------------------------------- subscriptions and AI
+export const subscriptionService = {
+  plans: (audience) =>
+    request({ method: "get", url: endpoints.subscriptions.plans, params: buildQuery({ audience }) }),
+  overview: () => request({ method: "get", url: endpoints.subscriptions.me }),
+  history: () => request({ method: "get", url: endpoints.subscriptions.history }),
+  payments: () => request({ method: "get", url: endpoints.subscriptions.payments }),
+  credits: (audience) =>
+    request({ method: "get", url: endpoints.subscriptions.credits(audience) }),
+  usage: (limit = 50) =>
+    request({ method: "get", url: endpoints.subscriptions.usage, params: { limit } }),
+  start: (plan_code, billing_period = "monthly") =>
+    request({ method: "post", url: endpoints.subscriptions.start, data: { plan_code, billing_period } }),
+  verify: (reference) =>
+    request({ method: "post", url: endpoints.subscriptions.verify, data: { reference } }),
+  cancel: (subscriptionId, immediate = false) =>
+    request({ method: "post", url: endpoints.subscriptions.cancel(subscriptionId), data: { immediate } }),
+  renew: (subscriptionId) =>
+    request({ method: "post", url: endpoints.subscriptions.renew(subscriptionId) }),
+  concierge: (message, history = [], audience = "attendee") =>
+    request({
+      method: "post",
+      url: endpoints.subscriptions.concierge,
+      params: { audience },
+      data: { message, history },
+    }),
+};
