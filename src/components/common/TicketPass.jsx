@@ -1,5 +1,6 @@
 import { QRCodeSVG } from "qrcode.react";
-import { CalendarDays, MapPin, Ticket as TicketIcon } from "lucide-react";
+import { CalendarDays, MapPin } from "lucide-react";
+import BrandLogo from "./BrandLogo";
 import StatusBadge from "./StatusBadge";
 import { formatEventDate, formatTimeRange } from "../../utils/format";
 
@@ -7,12 +8,7 @@ export default function TicketPass({ ticket, holderName }) {
   return (
     <article className="ticket-pass">
       <div className="ticket-pass-top">
-        <span className="ticket-brand">
-          <span className="brand-mark brand-mark-sm">
-            <TicketIcon size={14} />
-          </span>
-          Gate<span className="brand-accent">Tix</span>
-        </span>
+        <BrandLogo to={null} size="sm" className="ticket-brand" label="GateTix" />
         <StatusBadge status={ticket.status} />
       </div>
 

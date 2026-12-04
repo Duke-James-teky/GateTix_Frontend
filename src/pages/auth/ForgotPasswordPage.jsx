@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { Send } from "lucide-react";
 import { authService } from "../../services/gateTix";
 import { readErrorMessage } from "../../services/api";
 import { TextInput } from "../../components/common/Field";
 import Alert from "../../components/common/Alert";
+import AuthLayout from "../../components/auth/AuthLayout";
 
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -16,9 +18,12 @@ export default function ForgotPasswordPage() {
     setError("");
     setSuccess("");
     setSubmitting(true);
+
     try {
       await authService.forgotPassword({ email });
-      setSuccess("If that email exists, a reset link has been sent.");
+      setSuccess(
+        "If an eligible account exists for that address, a reset link is on its way. It expires in 10 minutes and works once. Asking again sends a fresh link and cancels the old one.",
+      );
     } catch (err) {
       setError(readErrorMessage(err));
     } finally {
@@ -27,19 +32,58 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <section className="container auth-wrap">
-      <form className="auth-card" onSubmit={handleSubmit}>
-        <p className="eyebrow">RESET PASSWORD</p>
-        <h1>Forgot your password?</h1>
-        <p className="muted">Enter your email and we'll send a reset link.</p>
+    <AuthLayout
+      eyebrow="Reset password"
+      title="Forgot your password?"
+      subtitle="Enter the email address on your account and we'll send a secure reset link."
+    >
+      <form className="auth-form" onSubmit={handleSubmit} noValidate>
         {error && <Alert tone="error">{error}</Alert>}
         {success && <Alert tone="success">{success}</Alert>}
-        <TextInput label="Email address" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-        <button className="button button-primary button-full" type="submit" disabled={submitting}>
-          {submitting ? "Sending…" : "Send reset link"}
+
+        {success && (
+          <p className="auth-footnote">
+            Nothing arrived? Check spam, then ask again — you never have to wait
+            for the previous link to expire.
+          </p>
+        )}
+
+        <TextInput
+          label="Email address"
+          type="email"
+          autoComplete="email"
+          required
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="you@example.com"
+        />
+
+        <button
+          className="button button-primary button-full"
+          type="submit"
+          disabled={submitting}
+        >
+          {submitting ? (
+            "Sending…"
+          ) : (
+            <>
+              <Send size={17} /> Send reset link
+            </>
+          )}
         </button>
-        <p className="form-footnote"><Link to="/login" className="text-link">Back to login</Link></p>
+
+        <div className="auth-links">
+          <span>
+            <Link to="/login">Back to log in</Link>
+          </span>
+          <span>
+            Never verified your email?{" "}
+            <Link to={`/verify-email?email=${encodeURIComponent(email)}`}>
+              Verify it instead
+            </Link>
+          </span>
+        </div>
       </form>
-    </section>
+    </AuthLayout>
   );
 }

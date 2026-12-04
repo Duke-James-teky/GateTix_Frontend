@@ -14,6 +14,7 @@ import {
   User,
   X,
 } from "lucide-react";
+import BrandLogo from "../common/BrandLogo";
 import { useAuth } from "../../context/useAuth";
 import { notificationService } from "../../services/gateTix";
 import { initials } from "../../utils/format";
@@ -89,14 +90,7 @@ export default function Navbar() {
   return (
     <header className="navbar">
       <div className="container navbar-inner">
-        <Link to="/" className="brand" aria-label="GateTix home">
-          <span className="brand-mark">
-            <Ticket size={19} />
-          </span>
-          <span>
-            Gate<span className="brand-accent">Tix</span>
-          </span>
-        </Link>
+        <BrandLogo />
 
         <nav className="nav-links" aria-label="Main navigation">
           {PUBLIC_LINKS.map((link) => (

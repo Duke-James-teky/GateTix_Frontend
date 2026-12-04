@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
-import { Mail, MapPin, Ticket } from "lucide-react";
+import { Mail, MapPin } from "lucide-react";
+import BrandLogo from "../common/BrandLogo";
 import { API_BASE_URL } from "../../services/api";
 
 export default function Footer() {
@@ -10,14 +11,7 @@ export default function Footer() {
     <footer className="footer">
       <div className="container footer-grid">
         <div className="footer-brand">
-          <Link to="/" className="brand">
-            <span className="brand-mark">
-              <Ticket size={19} />
-            </span>
-            <span>
-              Gate<span className="brand-accent">Tix</span>
-            </span>
-          </Link>
+          <BrandLogo />
           <p>
             GateTix connects people with the events worth leaving home for — and gives organisers
             the tools to run them beautifully.
