@@ -13,6 +13,7 @@ export default function AiConciergePage() {
   const { user } = useAuth();
   const audience = user?.role === "organiser" ? "organiser" : "attendee";
   const [overview, setOverview] = useState(null);
+  const [usage, setUsage] = useState([]);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -22,8 +23,12 @@ export default function AiConciergePage() {
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const data = await subscriptionService.overview();
+      const [data, usageData] = await Promise.all([
+        subscriptionService.overview(),
+        subscriptionService.usage(8).catch(() => []),
+      ]);
       setOverview(data);
+      setUsage(usageData || []);
       setError("");
     } catch (err) {
       setError(readErrorMessage(err));
@@ -96,6 +101,16 @@ export default function AiConciergePage() {
         <button type="submit" disabled={!canSend} aria-label="Send message"><Send size={18}/></button>
       </form>
       <p className="ai-disclaimer">AI responses can be inaccurate. Always check event details and payment status in GateTix before taking action.</p>
+    </section>
+    <section className="ai-usage">
+      <div className="membership-section-heading"><div><span className="membership-kicker">YOUR AI ACTIVITY</span><h2>Recent usage</h2></div></div>
+      {usage.length ? <div className="membership-table-wrap"><table className="membership-table">
+        <thead><tr><th>Feature</th><th>Date</th><th>Credits</th><th>Status</th></tr></thead>
+        <tbody>{usage.map((item) => <tr key={item.id}>
+          <td>{item.feature}</td><td>{item.created_at ? new Date(item.created_at).toLocaleString() : "—"}</td>
+          <td>{item.credits_used}</td><td>{item.status}</td>
+        </tr>)}</tbody>
+      </table></div> : <p className="membership-empty">Your AI activity will appear here when you start using AI features.</p>}
     </section>
   </main>;
 }
