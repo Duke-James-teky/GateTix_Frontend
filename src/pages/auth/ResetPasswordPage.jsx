@@ -54,7 +54,12 @@ export default function ResetPasswordPage() {
       await authService.resetPassword({ token, new_password: password });
       setSuccess(true);
     } catch (err) {
-      setError(readErrorMessage(err));
+      const message = readErrorMessage(err);
+      setError(
+        message === "Invalid or expired password reset link."
+          ? "This reset link has expired or has already been used. Request a fresh reset email and open a valid link."
+          : message,
+      );
     } finally {
       setSubmitting(false);
     }
@@ -65,7 +70,7 @@ export default function ResetPasswordPage() {
       <AuthLayout
         eyebrow="Reset password"
         title="This link is incomplete"
-        subtitle="Reset links expire after 10 minutes and can only be used once. Ask for a new one any time — it replaces the old link immediately."
+        subtitle="Reset links expire after 30 minutes and can only be used once. Request a fresh email if your link has expired or has already been used."
       >
         <Alert tone="error">
           This password reset link is missing its token. Request a new email and
