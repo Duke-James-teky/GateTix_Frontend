@@ -1,9 +1,12 @@
-import { useCallback } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useCallback, useMemo, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { ArrowLeft, Megaphone, Plus, Users } from "lucide-react";
 import usePageTitle from "../../hooks/usePageTitle";
 import useAsync from "../../hooks/useAsync";
 import { request } from "../../services/gateTix";
 import { endpoints } from "../../services/endpoints";
+import { readErrorMessage } from "../../services/api";
+import { useAuth } from "../../context/useAuth";
 import PageHeading from "../../components/common/PageHeading";
 import EmptyState from "../../components/common/EmptyState";
 import Alert from "../../components/common/Alert";
@@ -11,43 +14,170 @@ import Alert from "../../components/common/Alert";
 export default function CommunityDetailPage() {
   usePageTitle("Community");
   const { communityId } = useParams();
+  const { user } = useAuth();
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [announcement, setAnnouncement] = useState({ title: "", body: "" });
+  const [inviteUserId, setInviteUserId] = useState("");
+  const [eventId, setEventId] = useState("");
+  const [saving, setSaving] = useState(false);
+
   const loader = useCallback(() => request({ method: "get", url: endpoints.community.detail(communityId) }), [communityId]);
-  const { data: community, loading, error } = useAsync(loader, [communityId]);
+  const { data: community, loading, error: loadError, reload } = useAsync(loader, [communityId]);
 
   const annLoader = useCallback(() => request({ method: "get", url: endpoints.community.announcements(communityId) }).catch(() => []), [communityId]);
-  const { data: announcements } = useAsync(annLoader, [communityId]);
+  const { data: announcements, reload: reloadAnnouncements } = useAsync(annLoader, [communityId]);
 
   const eventsLoader = useCallback(() => request({ method: "get", url: endpoints.community.events(communityId) }).catch(() => []), [communityId]);
-  const { data: events } = useAsync(eventsLoader, [communityId]);
+  const { data: events, reload: reloadEvents } = useAsync(eventsLoader, [communityId]);
 
-  const anns = (Array.isArray(announcements) ? announcements : announcements?.items) || [];
-  const evs = (Array.isArray(events) ? events : events?.items) || [];
+  const membersLoader = useCallback(() => request({ method: "get", url: endpoints.community.members(communityId), params: { page: 1, size: 100 } }).catch(() => null), [communityId]);
+  const { data: memberData, reload: reloadMembers } = useAsync(membersLoader, [communityId]);
 
-  if (loading) return <section className="container section"><p className="muted">Loading…</p></section>;
-  if (error || !community) return <section className="container section"><Alert tone="error">{error?.userMessage || "Community not found."}</Alert></section>;
+  const memberList = Array.isArray(memberData) ? memberData : memberData?.items || [];
+  const eventList = Array.isArray(events) ? events : events?.items || [];
+  const announcementList = Array.isArray(announcements) ? announcements : announcements?.items || [];
+  const isOwner = Boolean(user && community && user.id === community.organiser_id);
+  const isCommunityAdmin = isOwner || memberList.some((member) =>
+    member.user_id === user?.id && member.role === "admin" && member.status === "active"
+  );
+  const announcementCount = useMemo(() => announcementList.length, [announcementList]);
+
+  async function handleJoin() {
+    setError("");
+    setSuccess("");
+    try {
+      await request({ method: "post", url: endpoints.community.join(communityId) });
+      setSuccess("You joined this community.");
+      await reloadMembers();
+    } catch (err) {
+      setError(readErrorMessage(err));
+    }
+  }
+
+  async function handleAnnouncement(event) {
+    event.preventDefault();
+    setSaving(true);
+    setError("");
+    setSuccess("");
+    try {
+      await request({ method: "post", url: endpoints.community.createAnnouncement, data: { ...announcement, series_id: Number(communityId) } });
+      setAnnouncement({ title: "", body: "" });
+      setSuccess("Announcement published to your community.");
+      await reloadAnnouncements();
+    } catch (err) {
+      setError(readErrorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleInvite(event) {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+    try {
+      await request({ method: "post", url: endpoints.community.members(communityId), data: { user_id: Number(inviteUserId), role: "member" } });
+      setInviteUserId("");
+      setSuccess("Community invitation sent.");
+      await reloadMembers();
+    } catch (err) {
+      setError(readErrorMessage(err));
+    }
+  }
+
+  async function handleAddEvent(event) {
+    event.preventDefault();
+    setError("");
+    setSuccess("");
+    try {
+      await request({ method: "post", url: endpoints.community.associateEvent(communityId, eventId) });
+      setEventId("");
+      setSuccess("Event added to the community.");
+      await reloadEvents();
+    } catch (err) {
+      setError(readErrorMessage(err));
+    }
+  }
+
+  if (loading) return <section className="container section"><p className="muted">Loading community…</p></section>;
+  if (loadError || !community) return <section className="container section"><Alert tone="error">{loadError?.userMessage || "Community not found."}</Alert></section>;
 
   return (
     <section className="container section">
-      <PageHeading eyebrow="COMMUNITY" title={community.name} description={community.description} />
-      <h3>Announcements</h3>
-      {anns.length === 0 ? <EmptyState title="No announcements" /> : (
-        <div className="notification-list">
-          {anns.map((a) => (
-            <div key={a.id} className="notification-item">
-              <strong>{a.title}</strong>
-              <p className="muted">{a.body}</p>
-            </div>
-          ))}
+      <Link to="/community" className="text-link"><ArrowLeft size={15} /> Back to communities</Link>
+      {error && <Alert tone="error">{error}</Alert>}
+      {success && <Alert tone="success">{success}</Alert>}
+
+      <div className="panel" style={{ marginTop: 18, marginBottom: 28 }}>
+        {community.image_url && <img src={community.image_url} alt="" style={{ width: "100%", maxHeight: 270, objectFit: "cover", borderRadius: 14, marginBottom: 16 }} />}
+        <PageHeading eyebrow="COMMUNITY" title={community.title} description={community.description} />
+        <div style={{ display: "flex", gap: 14, flexWrap: "wrap", color: "var(--muted)" }}>
+          <span><Users size={14} style={{ verticalAlign: "middle" }} /> {community.members_count ?? memberList.length} members</span>
+          <span>{community.is_public ? "Public community" : "Private community"}</span>
+          <span>{announcementCount} announcements</span>
+          <span>{eventList.length} linked events</span>
         </div>
+        {!isOwner && user && !memberList.some((member) => member.user_id === user.id && member.status === "active") && community.is_public && (
+          <button className="button button-primary button-small" type="button" onClick={handleJoin} style={{ marginTop: 16 }}>Join community</button>
+        )}
+      </div>
+
+      {isCommunityAdmin && (
+        <section className="panel" style={{ marginBottom: 24 }}>
+          <h2 style={{ marginTop: 0 }}>Community management</h2>
+          <div className="manage-grid">
+            <form className="form-grid" onSubmit={handleAnnouncement}>
+              <h3><Megaphone size={17} /> Publish announcement</h3>
+              <input value={announcement.title} onChange={(event) => setAnnouncement({ ...announcement, title: event.target.value })} placeholder="Announcement title" minLength={3} maxLength={180} required />
+              <textarea rows={4} value={announcement.body} onChange={(event) => setAnnouncement({ ...announcement, body: event.target.value })} placeholder="Write an update for community members…" required />
+              <button className="button button-primary button-small" disabled={saving} type="submit">{saving ? "Publishing…" : "Publish announcement"}</button>
+            </form>
+            <form className="form-grid" onSubmit={handleInvite}>
+              <h3><Users size={17} /> Invite a member</h3>
+              <input type="number" min="1" value={inviteUserId} onChange={(event) => setInviteUserId(event.target.value)} placeholder="GateTix user ID" required />
+              <p className="muted">Use the member's GateTix account ID. They will receive an in-app invitation.</p>
+              <button className="button button-ghost button-small" type="submit">Send invitation</button>
+            </form>
+            {isOwner && (
+              <form className="form-grid" onSubmit={handleAddEvent}>
+                <h3><Plus size={17} /> Add one of your events</h3>
+                <input type="number" min="1" value={eventId} onChange={(event) => setEventId(event.target.value)} placeholder="Your event ID" required />
+                <p className="muted">Only events owned by this community's organiser can be linked.</p>
+                <button className="button button-ghost button-small" type="submit">Add event</button>
+              </form>
+            )}
+          </div>
+        </section>
       )}
-      <h3 style={{ marginTop: 24 }}>Events</h3>
-      {evs.length === 0 ? <EmptyState title="No events" /> : (
-        <ul>
-          {evs.map((e) => (
-            <li key={e.id}><Link to={`/events/${e.id}`} className="text-link">{e.title}</Link></li>
-          ))}
-        </ul>
-      )}
+
+      <div className="manage-grid">
+        <section>
+          <h2>Announcements</h2>
+          {announcementList.length === 0 ? <EmptyState title="No announcements yet" description="Community updates will appear here." /> : (
+            <div className="notification-list">
+              {announcementList.map((item) => (
+                <article key={item.id} className="notification-item">
+                  <div><strong>{item.title}</strong><p className="muted">{item.body}</p><small className="muted">{item.published_at ? new Date(item.published_at).toLocaleString() : "Not published"}</small></div>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+        <section>
+          <h2>Community events</h2>
+          {eventList.length === 0 ? <EmptyState title="No linked events" description="Events shared with this community will appear here." /> : (
+            <div className="notification-list">
+              {eventList.map((item) => (
+                <article key={item.id} className="notification-item">
+                  <div><strong>{item.title}</strong><p className="muted">{item.venue}, {item.city}</p></div>
+                  <Link className="text-link" to={`/events/${item.id}`}>View event</Link>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
     </section>
   );
 }

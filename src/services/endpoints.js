@@ -122,6 +122,7 @@ export const endpoints = {
     seedDefaults: "/admin/subscriptions/seed-defaults",
   },
   crew: {
+    myEvents: "/crew/me/events",
     invite: (eventId) => `/crew/events/${eventId}/invitations`,
     invitations: "/crew/invitations",
     respond: (invitationId) => `/crew/invitations/${invitationId}/respond`,
@@ -141,6 +142,8 @@ export const endpoints = {
     leave: (communityId) => `/community/communities/${communityId}/leave`,
     members: (communityId) => `/community/communities/${communityId}/members`,
     events: (communityId) => `/community/communities/${communityId}/events`,
+    associateEvent: (communityId, eventId) => `/community/communities/${communityId}/events/${eventId}`,
+    removeEvent: (communityId, eventId) => `/community/communities/${communityId}/events/${eventId}`,
     announcements: (communityId) => `/community/communities/${communityId}/announcements`,
     createAnnouncement: "/community/announcements",
     following: "/community/my/following",
@@ -148,6 +151,7 @@ export const endpoints = {
     invitations: "/community/my/invitations",
   },
   promoters: {
+    status: "/promoters/me",
     apply: "/promoters/applications",
     applications: "/promoters/applications",
     decide: (applicationId) => `/promoters/applications/${applicationId}`,
