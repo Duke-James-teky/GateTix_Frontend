@@ -38,8 +38,16 @@ export default function LoginPage() {
     setSubmitting(true);
 
     try {
-      await login({ email, password, remember_me: rememberMe });
-      navigate(next, { replace: true });
+      const authenticatedUser = await login({
+        email,
+        password,
+        remember_me: rememberMe,
+      });
+      const destination =
+        authenticatedUser?.role === "admin" && next === "/dashboard"
+          ? "/admin"
+          : next;
+      navigate(destination, { replace: true });
     } catch (err) {
       const message = readErrorMessage(err);
       setError(message);
