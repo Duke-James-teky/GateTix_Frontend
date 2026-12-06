@@ -3009,3 +3009,21 @@ h4 {
   }
 }
 
+
+
+/* Readability refinement — DM Sans is the GateTix interface font. */
+body,
+.app-shell {
+  font-family: "DM Sans", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+}
+
+.app-shell small {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.app-shell :is(.event-card-category, .badge, .filter-count, .filter-chip, .ticket-pass-grid span) {
+  font-size: 12px;
+}

@@ -233,3 +233,129 @@
 @media (max-width: 560px) {
   .admin-load-more { align-items: stretch; flex-direction: column; }
 }
+
+
+/* --------------------------------------------------------------------------
+   GateTix admin typography refinement
+   Keep dense data readable on desktop and mobile instead of shrinking labels.
+   -------------------------------------------------------------------------- */
+.admin-workspace {
+  font-family: "DM Sans", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.admin-workspace h1,
+.admin-workspace h2,
+.admin-workspace h3,
+.admin-workspace h4 {
+  font-family: "DM Sans", system-ui, sans-serif;
+  letter-spacing: -0.025em;
+}
+
+.admin-sidebar-brand strong { font-family: "DM Sans", system-ui, sans-serif; }
+.admin-sidebar-brand small,
+.admin-workspace-label,
+.admin-security-note,
+.admin-account-mini small,
+.admin-breadcrumb,
+.admin-live-indicator,
+.admin-eyebrow,
+.admin-result-count,
+.admin-muted-note,
+.admin-plan-audience,
+.admin-plan-meta,
+.admin-form-grid small,
+.admin-load-more {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.admin-nav-link { font: 600 14px/1.4 "DM Sans", system-ui, sans-serif; }
+.admin-nav-link em { font-size: 11px; }
+.admin-account-mini strong { font-size: 13px; }
+.admin-account-mini small { font-size: 12px; }
+
+.admin-breadcrumb { font-size: 12.5px; }
+.admin-live-indicator { font-size: 12px; }
+.admin-section-header h2 {
+  font: 700 clamp(24px, 2.1vw, 30px)/1.2 "DM Sans", system-ui, sans-serif;
+}
+.admin-section-header p { font-size: 14px; line-height: 1.6; }
+.admin-eyebrow { font-size: 11px; letter-spacing: 1.25px; }
+
+.admin-period-select select { font: 600 13px "DM Sans", system-ui, sans-serif; }
+.admin-stat-copy > span { font-size: 12.5px; }
+.admin-stat-copy strong { font: 700 25px/1.15 "DM Sans", system-ui, sans-serif; }
+.admin-stat-copy small { font-size: 12px; }
+.admin-attention-card strong { font: 700 20px "DM Sans", system-ui, sans-serif; }
+.admin-attention-card small { font-size: 12px; line-height: 1.45; }
+
+.admin-panel-heading h3 { font: 700 16px "DM Sans", system-ui, sans-serif; }
+.admin-panel-heading p { font-size: 12px; line-height: 1.55; }
+.admin-chart-tag { font-size: 11.5px; }
+.admin-revenue-list span { font-size: 13px; }
+.admin-revenue-list strong { font: 700 14px "DM Sans", system-ui, sans-serif; }
+.admin-inline-metrics { font-size: 12.5px; }
+
+.admin-table th { font-size: 11px; letter-spacing: .45px; }
+.admin-table td { font-size: 13px; line-height: 1.45; }
+.admin-table td strong { font-size: 13.5px; }
+.admin-table td small { font-size: 12px; }
+.admin-status { font-size: 11px; }
+.admin-button {
+  min-height: 36px;
+  padding: 0 11px;
+  font: 600 12px/1.3 "DM Sans", system-ui, sans-serif;
+}
+.admin-link-button { font: 600 12.5px "DM Sans", system-ui, sans-serif; }
+.admin-muted-note { font-size: 12px; }
+
+.admin-search input { font: 400 13px "DM Sans", system-ui, sans-serif; }
+.admin-select { font: 600 13px "DM Sans", system-ui, sans-serif; }
+.admin-result-count { font-size: 12px; }
+.admin-empty strong { font-size: 14px; }
+.admin-empty p { font-size: 13px; line-height: 1.55; }
+.admin-notice { font-size: 13px; line-height: 1.55; }
+.admin-loading { font-size: 14px; }
+.admin-access-denied h2 { font: 700 21px "DM Sans", system-ui, sans-serif; }
+.admin-access-denied p { font-size: 13px; }
+
+.admin-plan-card h3 { font: 700 17px "DM Sans", system-ui, sans-serif; }
+.admin-plan-card p { font-size: 12px; line-height: 1.55; }
+.admin-plan-card > strong { font: 700 20px "DM Sans", system-ui, sans-serif; }
+.admin-plan-card > strong small { font: 500 12px "DM Sans", system-ui, sans-serif; }
+.admin-plan-meta { font-size: 12px; }
+.admin-form-grid label { font-size: 13px; }
+.admin-form-grid input:not([type="checkbox"]),
+.admin-form-grid select,
+.admin-form-grid textarea {
+  min-height: 42px;
+  padding: 9px 11px;
+  font: 400 13px "DM Sans", system-ui, sans-serif;
+}
+.admin-form-grid small { font-size: 12px; }
+.admin-timeline-head strong { font-size: 13px; }
+.admin-timeline-head small,
+.admin-timeline-item p { font-size: 12px; }
+.admin-timeline-item pre { font: 11.5px/1.55 ui-monospace, monospace; }
+.admin-modal-heading h2 { font: 700 22px "DM Sans", system-ui, sans-serif; }
+.admin-modal-heading p { font-size: 13px; }
+
+.admin-load-more { font-size: 12px; }
+.admin-load-more button { min-height: 38px; }
+
+@media (max-width: 900px) {
+  .admin-nav-link { min-height: 42px; font-size: 13px; }
+  .admin-nav-link em { font-size: 10px; }
+}
+@media (max-width: 560px) {
+  .admin-section-header h2 { font-size: 24px; }
+  .admin-stat-copy > span { font-size: 12px; }
+  .admin-stat-copy strong { font-size: 22px; }
+  .admin-table { min-width: 720px; }
+  .admin-table th { font-size: 11px; }
+  .admin-table td { font-size: 13px; }
+  .admin-toolbar { gap: 9px; }
+  .admin-button { min-height: 38px; }
+}

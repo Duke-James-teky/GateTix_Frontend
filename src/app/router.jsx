@@ -1,5 +1,5 @@
-import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { lazy, Suspense, useLayoutEffect } from "react";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import AppLayout from "../components/layout/AppLayout";
 import DashboardLayout from "../components/layout/DashboardLayout";
 import ProtectedRoute from "../components/common/ProtectedRoute";
@@ -40,6 +40,18 @@ const AboutPage = lazy(() => import("../pages/AboutPage"));
 const ContactPage = lazy(() => import("../pages/ContactPage"));
 const NotFoundPage = lazy(() => import("../pages/NotFoundPage"));
 
+function ScrollToTop() {
+  const { pathname, search } = useLocation();
+
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [pathname, search]);
+
+  return null;
+}
+
 function DashboardEntry() {
   const { user } = useAuth();
   return user?.role === "admin"
@@ -49,7 +61,9 @@ function DashboardEntry() {
 
 export default function AppRouter() {
   return (
-    <Suspense fallback={<PageLoader label="Loading GateTix page…" />}>
+    <>
+      <ScrollToTop />
+      <Suspense fallback={<PageLoader label="Loading GateTix page…" />}>
       <Routes>
         <Route element={<ProtectedRoute />}>
           <Route element={<DashboardLayout />}>
@@ -107,6 +121,7 @@ export default function AppRouter() {
         </Route>
         <Route path="/home" element={<Navigate to="/" replace />} />
       </Routes>
-    </Suspense>
+      </Suspense>
+    </>
   );
 }

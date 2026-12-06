@@ -1,4 +1,4 @@
-import { createElement, useCallback, useEffect, useMemo, useState } from "react";
+import { createElement, useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import {
   Activity, AlertTriangle, BadgeCheck, Building2, CalendarDays, CheckCircle2,
   ChevronRight, CreditCard, ExternalLink, FileImage, Filter, LayoutDashboard,
@@ -135,6 +135,12 @@ export default function AdminPage() {
   usePageTitle("Admin control centre");
   const { user } = useAuth();
   const [section, setSection] = useState("overview");
+
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [section]);
   const [days, setDays] = useState(30);
   const [data, setData] = useState(EMPTY);
   const [listMeta, setListMeta] = useState({});
