@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -37,7 +37,9 @@ export default function EventDetailsPage() {
   usePageTitle("Event details");
   const { eventId } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { isAuthenticated, user } = useAuth();
+  const referralCode = searchParams.get("ref")?.trim();
 
   const [selectedTierId, setSelectedTierId] = useState(null);
   const [quantity, setQuantity] = useState(1);
@@ -81,12 +83,17 @@ export default function EventDetailsPage() {
       return;
     }
     if (!isAuthenticated) {
-      navigate(`/login?next=/events/${eventId}`);
+      const next = `/events/${eventId}${window.location.search}`;
+      navigate(`/login?next=${encodeURIComponent(next)}`);
       return;
     }
     setCheckingOut(true);
     try {
-      const order = await orderService.create({ tier_id: selectedTier.id, quantity });
+      const order = await orderService.create({
+        tier_id: selectedTier.id,
+        quantity,
+        ...(referralCode ? { referral_code: referralCode } : {}),
+      });
       if (order.status === "paid") {
         navigate(`/my-tickets?order=${order.id}`);
         return;

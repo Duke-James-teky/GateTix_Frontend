@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Megaphone, Plus, Users } from "lucide-react";
 import usePageTitle from "../../hooks/usePageTitle";
@@ -23,7 +23,7 @@ export default function CommunityDetailPage() {
   const [saving, setSaving] = useState(false);
 
   const loader = useCallback(() => request({ method: "get", url: endpoints.community.detail(communityId) }), [communityId]);
-  const { data: community, loading, error: loadError, reload } = useAsync(loader, [communityId]);
+  const { data: community, loading, error: loadError } = useAsync(loader, [communityId]);
 
   const annLoader = useCallback(() => request({ method: "get", url: endpoints.community.announcements(communityId) }).catch(() => []), [communityId]);
   const { data: announcements, reload: reloadAnnouncements } = useAsync(annLoader, [communityId]);
@@ -41,7 +41,7 @@ export default function CommunityDetailPage() {
   const isCommunityAdmin = isOwner || memberList.some((member) =>
     member.user_id === user?.id && member.role === "admin" && member.status === "active"
   );
-  const announcementCount = useMemo(() => announcementList.length, [announcementList]);
+  const announcementCount = announcementList.length;
 
   async function handleJoin() {
     setError("");

@@ -61,9 +61,9 @@ export default function CommunityPage() {
 
   const joinedLoader = useCallback(
     () => user ? request({ method: "get", url: endpoints.community.myJoined }) : Promise.resolve([]),
-    [user?.id],
+    [user],
   );
-  const { data: joinedData, reload: reloadJoined } = useAsync(joinedLoader, [user?.id]);
+  const { data: joinedData, reload: reloadJoined } = useAsync(joinedLoader, [user]);
   const joinedItems = Array.isArray(joinedData) ? joinedData : joinedData?.items || [];
 
   async function handleJoin(id) {

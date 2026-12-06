@@ -20,6 +20,7 @@ function formatWhen(value) {
 function QrScanner({ onDetected, onError }) {
   const videoRef = useRef(null);
   useEffect(() => {
+    const videoElement = videoRef.current;
     let cancelled = false;
     let stream = null;
     let frame = 0;
@@ -33,15 +34,15 @@ function QrScanner({ onDetected, onError }) {
         detector = new window.BarcodeDetector({ formats: ["qr_code"] });
         stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" } } });
         if (cancelled) { stream.getTracks().forEach((track) => track.stop()); return; }
-        const video = videoRef.current;
+        const video = videoElement;
         if (!video) return;
         video.srcObject = stream;
         await video.play();
         const scan = async () => {
-          if (cancelled || !videoRef.current) return;
+          if (cancelled || !videoElement) return;
           try {
-            if (videoRef.current.readyState >= 2) {
-              const codes = await detector.detect(videoRef.current);
+            if (videoElement.readyState >= 2) {
+              const codes = await detector.detect(videoElement);
               if (codes[0]?.rawValue) { onDetected(codes[0].rawValue); return; }
             }
           } catch {
@@ -59,7 +60,7 @@ function QrScanner({ onDetected, onError }) {
       cancelled = true;
       if (frame) window.cancelAnimationFrame(frame);
       if (stream) stream.getTracks().forEach((track) => track.stop());
-      if (videoRef.current) videoRef.current.srcObject = null;
+      if (videoElement) videoElement.srcObject = null;
     };
   }, [onDetected, onError]);
   return <video ref={videoRef} autoPlay muted playsInline style={{ width: "100%", maxHeight: 340, borderRadius: 14, background: "#090f1d" }} />;
