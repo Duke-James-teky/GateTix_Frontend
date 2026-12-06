@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { createElement, useCallback, useEffect, useMemo, useState } from "react";
 import {
   Activity, AlertTriangle, BadgeCheck, Building2, CalendarDays, CheckCircle2,
   ChevronRight, CreditCard, ExternalLink, FileImage, Filter, LayoutDashboard,
@@ -68,7 +68,7 @@ function StatusPill({ value }) {
 function StatCard({ label, value, note, icon: Icon, tone = "blue" }) {
   return (
     <article className="admin-stat-card">
-      <span className={`admin-stat-icon admin-stat-icon--${tone}`}><Icon size={19} /></span>
+      <span className={`admin-stat-icon admin-stat-icon--${tone}`}>{createElement(Icon, { size: 19 })}</span>
       <div className="admin-stat-copy">
         <span>{label}</span>
         <strong>{value ?? "—"}</strong>

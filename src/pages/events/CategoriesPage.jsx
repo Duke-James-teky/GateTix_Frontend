@@ -32,11 +32,9 @@ export default function CategoriesPage() {
 
   const loader = useCallback(() => loadAllEvents(), []);
   const { data, loading, error } = useAsync(loader, []);
-  const events = data?.items || [];
-
   const upcomingEvents = useMemo(
-    () => events.filter(isUpcoming),
-    [events],
+    () => (data?.items || []).filter(isUpcoming),
+    [data],
   );
 
   const categories = useMemo(
