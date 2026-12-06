@@ -136,6 +136,8 @@ export const endpoints = {
     myOwned: "/community/my/communities",
     myJoined: "/community/my/joined",
     detail: (communityId) => `/community/communities/${communityId}`,
+    membership: (communityId) => `/community/communities/${communityId}/membership`,
+    acceptInvitation: (communityId) => `/community/communities/${communityId}/accept`,
     update: (communityId) => `/community/communities/${communityId}`,
     image: (communityId) => `/community/communities/${communityId}/image`,
     join: (communityId) => `/community/communities/${communityId}/join`,

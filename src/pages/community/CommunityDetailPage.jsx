@@ -25,6 +25,12 @@ export default function CommunityDetailPage() {
   const loader = useCallback(() => request({ method: "get", url: endpoints.community.detail(communityId) }), [communityId]);
   const { data: community, loading, error: loadError } = useAsync(loader, [communityId]);
 
+  const membershipLoader = useCallback(
+    () => user ? request({ method: "get", url: endpoints.community.membership(communityId) }) : Promise.resolve(null),
+    [user, communityId],
+  );
+  const { data: myMembership, reload: reloadMembership } = useAsync(membershipLoader, [user, communityId]);
+
   const annLoader = useCallback(() => request({ method: "get", url: endpoints.community.announcements(communityId) }).catch(() => []), [communityId]);
   const { data: announcements, reload: reloadAnnouncements } = useAsync(annLoader, [communityId]);
 
@@ -38,8 +44,8 @@ export default function CommunityDetailPage() {
   const eventList = Array.isArray(events) ? events : events?.items || [];
   const announcementList = Array.isArray(announcements) ? announcements : announcements?.items || [];
   const isOwner = Boolean(user && community && user.id === community.organiser_id);
-  const isCommunityAdmin = isOwner || memberList.some((member) =>
-    member.user_id === user?.id && member.role === "admin" && member.status === "active"
+  const isCommunityAdmin = isOwner || (
+    myMembership?.role === "admin" && myMembership?.status === "active"
   );
   const announcementCount = announcementList.length;
 
@@ -49,7 +55,22 @@ export default function CommunityDetailPage() {
     try {
       await request({ method: "post", url: endpoints.community.join(communityId) });
       setSuccess("You joined this community.");
-      await reloadMembers();
+      await Promise.all([reloadMembers(), reloadMembership()]);
+    } catch (err) {
+      setError(readErrorMessage(err));
+    }
+  }
+
+  async function handleAcceptInvitation() {
+    setError("");
+    setSuccess("");
+    try {
+      await request({
+        method: "post",
+        url: endpoints.community.acceptInvitation(communityId),
+      });
+      setSuccess("You are now a member of this community.");
+      await Promise.all([reloadMembership(), reloadMembers()]);
     } catch (err) {
       setError(readErrorMessage(err));
     }
@@ -118,9 +139,17 @@ export default function CommunityDetailPage() {
           <span>{announcementCount} announcements</span>
           <span>{eventList.length} linked events</span>
         </div>
-        {!isOwner && user && !memberList.some((member) => member.user_id === user.id && member.status === "active") && community.is_public && (
-          <button className="button button-primary button-small" type="button" onClick={handleJoin} style={{ marginTop: 16 }}>Join community</button>
+        {!isOwner && user && myMembership?.status === "invited" && (
+          <button className="button button-primary button-small" type="button" onClick={handleAcceptInvitation} style={{ marginTop: 16 }}>
+            Accept community invitation
+          </button>
         )}
+        {!isOwner && user && !myMembership && community.is_public && (
+          <button className="button button-primary button-small" type="button" onClick={handleJoin} style={{ marginTop: 16 }}>
+            Join community
+          </button>
+        )}
+        {myMembership?.status === "active" && <span className="badge badge-green" style={{ marginTop: 16 }}>Community member</span>}
       </div>
 
       {isCommunityAdmin && (
