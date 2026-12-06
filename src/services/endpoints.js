@@ -144,7 +144,6 @@ export const endpoints = {
   promoters: {
     apply: "/promoters/applications",
     applications: "/promoters/applications",
-    applications: "/promoters/applications",
     decide: (applicationId) => `/promoters/applications/${applicationId}`,
     me: "/promoters/me",
     myLinks: "/promoters/me/links",

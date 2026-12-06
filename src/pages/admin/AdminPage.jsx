@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, BadgeCheck,
-  Building2, CalendarDays, CheckCircle2, ChevronRight, CreditCard,
-  Download, ExternalLink, FileImage, Filter, LayoutDashboard, LoaderCircle,
-  Megaphone, RefreshCw, Search, ShieldCheck, Ticket, Users, Wallet,
-  XCircle, Sparkles, Clock3, Image as ImageIcon, Settings2,
+  Activity, AlertTriangle, BadgeCheck, Building2, CalendarDays, CheckCircle2,
+  ChevronRight, CreditCard, ExternalLink, FileImage, Filter, LayoutDashboard,
+  LoaderCircle, Megaphone, RefreshCw, Search, ShieldCheck, Ticket, Users,
+  Wallet, XCircle, Sparkles, Image as ImageIcon,
 } from "lucide-react";
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer,
@@ -12,7 +11,7 @@ import {
 } from "recharts";
 import usePageTitle from "../../hooks/usePageTitle";
 import { useAuth } from "../../context/useAuth";
-import { request, buildQuery } from "../../services/gateTix";
+import { request } from "../../services/gateTix";
 import { endpoints } from "../../services/endpoints";
 import { readErrorMessage } from "../../services/api";
 import { formatMoney } from "../../utils/format";
@@ -252,8 +251,10 @@ export default function AdminPage() {
       await action();
       setNotice({ type: "success", message: successMessage });
       await loadData(true);
+      return true;
     } catch (error) {
       setNotice({ type: "error", message: readErrorMessage(error) });
+      return false;
     } finally {
       setBusyKey("");
     }
@@ -303,7 +304,7 @@ export default function AdminPage() {
     form.append("flyer_is_official", String(Boolean(artworkDraft.flyer_is_official)));
     form.append("verification_status", artworkDraft.verification_status);
     if (artworkFile) form.append("file", artworkFile);
-    await perform(
+    const saved = await perform(
       `artwork-${artworkEvent.id}`,
       () => request({
         method: "put",
@@ -313,7 +314,7 @@ export default function AdminPage() {
       }),
       "Event artwork and verification details saved.",
     );
-    setArtworkEvent(null);
+    if (saved) setArtworkEvent(null);
   }
 
   function startPlanEdit(plan) {
@@ -344,12 +345,12 @@ export default function AdminPage() {
       rank: Number(planDraft.rank),
       sort_order: Number(planDraft.sort_order),
     };
-    await perform(
+    const saved = await perform(
       `plan-${plan.id}`,
       () => request({ method: "patch", url: `${endpoints.adminSubscriptions.plans}/${plan.id}`, data: payload }),
       "Subscription plan updated.",
     );
-    setEditingPlan(null);
+    if (saved) setEditingPlan(null);
   }
 
   async function createPlan(event) {
@@ -364,11 +365,12 @@ export default function AdminPage() {
       benefits: newPlan.benefits.split("\n").map((x) => x.trim()).filter(Boolean),
       capabilities: newPlan.capabilities.split(",").map((x) => x.trim()).filter(Boolean),
     };
-    await perform(
+    const saved = await perform(
       "create-plan",
       () => request({ method: "post", url: endpoints.adminSubscriptions.plans, data: payload }),
       "Subscription plan created.",
     );
+    if (!saved) return;
     setNewPlan({
       code: "", audience: "attendee", name: "", tagline: "", description: "",
       price_minor: "0", annual_price_minor: "0", currency: "NGN",
@@ -379,7 +381,7 @@ export default function AdminPage() {
 
   async function adjustCredits(event) {
     event.preventDefault();
-    await perform(
+    const saved = await perform(
       "adjust-credits",
       () => request({
         method: "post",
@@ -393,7 +395,7 @@ export default function AdminPage() {
       }),
       "AI credit balance adjusted and recorded.",
     );
-    setCreditDraft({ user_id: "", audience: "attendee", delta: "", reason: "" });
+    if (saved) setCreditDraft({ user_id: "", audience: "attendee", delta: "", reason: "" });
   }
 
   const activeNav = NAV_ITEMS.find((item) => item.id === section) || NAV_ITEMS[0];
