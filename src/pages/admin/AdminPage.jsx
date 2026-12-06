@@ -110,6 +110,19 @@ function TableEmpty({ title = "Nothing to show yet", description = "Records will
   );
 }
 
+function LoadMoreRows({ meta, busy, onClick }) {
+  if (!meta || meta.loaded >= meta.total) return null;
+  const remaining = Math.max(0, meta.total - meta.loaded);
+  return (
+    <div className="admin-load-more">
+      <span>Showing {meta.loaded.toLocaleString("en-NG")} of {meta.total.toLocaleString("en-NG")} records</span>
+      <button type="button" className="admin-button admin-button--secondary" onClick={onClick} disabled={busy}>
+        {busy ? "Loading…" : `Load next page · ${Math.min(meta.size, remaining)} more`}
+      </button>
+    </div>
+  );
+}
+
 function Panel({ children, className = "" }) {
   return <section className={`admin-panel ${className}`}>{children}</section>;
 }
@@ -124,6 +137,8 @@ export default function AdminPage() {
   const [section, setSection] = useState("overview");
   const [days, setDays] = useState(30);
   const [data, setData] = useState(EMPTY);
+  const [listMeta, setListMeta] = useState({});
+  const [moreBusy, setMoreBusy] = useState("");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadIssues, setLoadIssues] = useState([]);
@@ -169,17 +184,33 @@ export default function AdminPage() {
     ];
     const settled = await Promise.allSettled(jobs.map(([, run]) => run()));
     const next = {};
+    const nextMeta = {};
     const issues = [];
+    const pagedKeys = new Set([
+      "organisers", "events", "users", "orders", "refunds",
+      "promoters", "communities", "devices", "sessions",
+    ]);
     settled.forEach((result, index) => {
       const [key] = jobs[index];
-      if (result.status === "fulfilled") next[key] = key === "activity"
-        ? unwrap(result.value)
-        : ["organisers", "events", "users", "orders", "refunds", "promoters"].includes(key)
-          ? unwrap(result.value)
-          : result.value;
-      else issues.push({ key, message: readErrorMessage(result.reason) });
+      if (result.status === "fulfilled") {
+        if (pagedKeys.has(key)) {
+          const items = unwrap(result.value);
+          next[key] = items;
+          nextMeta[key] = {
+            total: Number(result.value?.total ?? items.length),
+            size: Number(result.value?.size ?? 100),
+            loaded: items.length,
+            nextPage: 2,
+          };
+        } else {
+          next[key] = key === "activity" ? unwrap(result.value) : result.value;
+        }
+      } else {
+        issues.push({ key, message: readErrorMessage(result.reason) });
+      }
     });
     setData((current) => ({ ...current, ...next }));
+    setListMeta((current) => ({ ...current, ...nextMeta }));
     setLoadIssues(issues);
     setLoading(false);
     setRefreshing(false);
@@ -282,6 +313,48 @@ export default function AdminPage() {
       setBusyKey("");
     }
   }
+
+  const loadMore = async (key) => {
+    const meta = listMeta[key];
+    const urls = {
+      organisers: endpoints.admin.organisers,
+      events: endpoints.admin.events,
+      users: endpoints.admin.users,
+      orders: endpoints.admin.orders,
+      refunds: endpoints.admin.refunds,
+      promoters: endpoints.promoters.applications,
+      communities: endpoints.admin.communities,
+      devices: endpoints.admin.checkinDevices,
+      sessions: endpoints.admin.sessions,
+    };
+    const url = urls[key];
+    if (!meta || !url || meta.loaded >= meta.total || moreBusy) return;
+    setMoreBusy(key);
+    try {
+      const response = await request({
+        method: "get",
+        url,
+        params: { page: meta.nextPage, size: meta.size },
+      });
+      const items = unwrap(response);
+      setData((current) => ({
+        ...current,
+        [key]: [...(current[key] || []), ...items],
+      }));
+      setListMeta((current) => ({
+        ...current,
+        [key]: {
+          ...current[key],
+          loaded: Math.min(current[key].total, current[key].loaded + items.length),
+          nextPage: current[key].nextPage + 1,
+        },
+      }));
+    } catch (error) {
+      setNotice({ type: "error", message: readErrorMessage(error) });
+    } finally {
+      setMoreBusy("");
+    }
+  };
 
   const decideOrganiser = (id, status) => perform(
     `organiser-${id}`,
@@ -656,6 +729,7 @@ export default function AdminPage() {
                   <Panel>{filteredOrganisers.length ? <TableShell><thead><tr><th>Application</th><th>Organisation</th><th>Applicant ID</th><th>Submitted</th><th>Status</th><th>Actions</th></tr></thead><tbody>
                     {filteredOrganisers.map((item) => <tr key={item.id}><td>#{item.id}</td><td><strong>{item.organisation_name}</strong></td><td>{item.user_id}</td><td>{dateLabel(item.created_at)}</td><td><StatusPill value={item.status}/></td><td>{item.status === "pending" ? <div className="admin-row-actions"><button className="admin-button admin-button--success" onClick={() => decideOrganiser(item.id, "approved")} disabled={busyKey === `organiser-${item.id}`}>Approve</button><button className="admin-button admin-button--danger" onClick={() => decideOrganiser(item.id, "rejected")} disabled={busyKey === `organiser-${item.id}`}>Reject</button></div> : "Reviewed"}</td></tr>)}
                   </tbody></TableShell> : <TableEmpty title="No organiser applications match"/>}</Panel>
+                  <LoadMoreRows meta={listMeta.organisers} busy={moreBusy === "organisers"} onClick={() => loadMore("organisers")} />
                 </>
               )}
 
@@ -666,6 +740,7 @@ export default function AdminPage() {
                   <Panel>{filteredEvents.length ? <TableShell><thead><tr><th>Event</th><th>Type</th><th>Date</th><th>Status</th><th>Verification</th><th>Actions</th></tr></thead><tbody>
                     {filteredEvents.map((event) => { const image = eventImage(event, 180); return <tr key={event.id}><td><div className="admin-event-cell"><img src={image.src} alt="" loading="lazy"/><span><strong>{event.title}</strong><small>{[event.venue,event.city].filter(Boolean).join(" · ")}</small></span></div></td><td><StatusPill value={event.is_external ? "External" : "GateTix"}/></td><td>{dateLabel(event.starts_at)}</td><td><StatusPill value={event.status}/></td><td>{event.is_external ? <StatusPill value={event.verification_status}/> : "—"}</td><td><div className="admin-row-actions"><a className="admin-link-button" href={`/events/${event.id}`} target="_blank" rel="noreferrer">View <ExternalLink size={13}/></a>{event.status === "published" && <button className="admin-button admin-button--danger" onClick={() => moderateEvent(event,"suspended")}>Suspend</button>}{event.status === "suspended" && <button className="admin-button admin-button--success" onClick={() => moderateEvent(event,"published")}>Restore</button>}</div></td></tr>;})}
                   </tbody></TableShell> : <TableEmpty title="No events match"/>}</Panel>
+                  <LoadMoreRows meta={listMeta.events} busy={moreBusy === "events"} onClick={() => loadMore("events")} />
                 </>
               )}
 
@@ -676,6 +751,7 @@ export default function AdminPage() {
                   <Panel>{filteredUsers.length ? <TableShell><thead><tr><th>User</th><th>Role</th><th>Email verified</th><th>Account</th><th>Access control</th></tr></thead><tbody>
                     {filteredUsers.map((target) => <tr key={target.id}><td><strong>{target.name}</strong><small>{target.email} · #{target.id}</small></td><td><StatusPill value={target.role}/></td><td>{target.is_email_verified ? "Verified" : "Unverified"}</td><td><StatusPill value={target.is_active ? "active" : "inactive"}/></td><td><div className="admin-row-actions">{target.role === "admin" ? <span className="admin-muted-note">Protected administrator</span> : <button className={`admin-button ${target.is_active ? "admin-button--danger" : "admin-button--success"}`} onClick={() => updateUser(target,!target.is_active)} disabled={busyKey === `user-${target.id}`}>{target.is_active ? "Deactivate" : "Reactivate"}</button>}<button className="admin-button admin-button--secondary" onClick={() => revokeSessions(target)} disabled={busyKey === `sessions-${target.id}`}>Sign out devices</button></div></td></tr>)}
                   </tbody></TableShell> : <TableEmpty title="No users match"/>}</Panel>
+                  <LoadMoreRows meta={listMeta.users} busy={moreBusy === "users"} onClick={() => loadMore("users")} />
                 </>
               )}
 
@@ -686,6 +762,7 @@ export default function AdminPage() {
                   <Panel>{filteredOrders.length ? <TableShell><thead><tr><th>Order</th><th>Attendee</th><th>Event</th><th>Quantity</th><th>Amount</th><th>Status</th><th>Created</th></tr></thead><tbody>
                     {filteredOrders.map((order) => <tr key={order.id}><td>#{order.id}</td><td><strong>{order.attendee_name || `User #${order.attendee_id}`}</strong></td><td>{order.event_title || `Event #${order.event_id}`}</td><td>{order.quantity}</td><td>{money(order.total_minor,order.currency)}</td><td><StatusPill value={order.status}/></td><td>{dateTimeLabel(order.created_at)}</td></tr>)}
                   </tbody></TableShell> : <TableEmpty title="No orders match"/>}</Panel>
+                  <LoadMoreRows meta={listMeta.orders} busy={moreBusy === "orders"} onClick={() => loadMore("orders")} />
                 </>
               )}
 
@@ -696,6 +773,7 @@ export default function AdminPage() {
                   <Panel>{filteredRefunds.length ? <TableShell><thead><tr><th>Refund</th><th>Order</th><th>Reason</th><th>Amount</th><th>Provider</th><th>Status</th><th>Decision</th></tr></thead><tbody>
                     {filteredRefunds.map((refund) => <tr key={refund.id}><td>#{refund.id}<small>{dateLabel(refund.created_at)}</small></td><td>#{refund.order_id}</td><td className="admin-reason-cell">{refund.reason || "No reason supplied"}</td><td>{money(refund.amount_minor,refund.currency)}</td><td><span>{refund.provider_status || "—"}</span><small>{refund.provider_reference || ""}</small></td><td><StatusPill value={refund.status}/></td><td>{refund.status === "pending" ? <div className="admin-row-actions"><button className="admin-button admin-button--success" onClick={() => decideRefund(refund,"approved")}>Approve</button><button className="admin-button admin-button--danger" onClick={() => decideRefund(refund,"rejected")}>Reject</button></div> : "Final / processing"}</td></tr>)}
                   </tbody></TableShell> : <TableEmpty title="No refund requests match"/>}</Panel>
+                  <LoadMoreRows meta={listMeta.refunds} busy={moreBusy === "refunds"} onClick={() => loadMore("refunds")} />
                 </>
               )}
 
@@ -706,6 +784,7 @@ export default function AdminPage() {
                   <Panel>{filteredPromoters.length ? <TableShell><thead><tr><th>Application</th><th>User ID</th><th>Submitted</th><th>Reviewed</th><th>Status</th><th>Actions</th></tr></thead><tbody>
                     {filteredPromoters.map((item) => <tr key={item.id}><td>#{item.id}</td><td>#{item.user_id}</td><td>{dateTimeLabel(item.created_at)}</td><td>{item.reviewed_at ? dateTimeLabel(item.reviewed_at) : "—"}</td><td><StatusPill value={item.status}/></td><td>{item.status === "pending" ? <div className="admin-row-actions"><button className="admin-button admin-button--success" onClick={() => decidePromoter(item,"approved")}>Approve</button><button className="admin-button admin-button--danger" onClick={() => decidePromoter(item,"rejected")}>Reject</button></div> : "Reviewed"}</td></tr>)}
                   </tbody></TableShell> : <TableEmpty title="No promoter applications match"/>}</Panel>
+                  <LoadMoreRows meta={listMeta.promoters} busy={moreBusy === "promoters"} onClick={() => loadMore("promoters")} />
                 </>
               )}
 
@@ -813,6 +892,7 @@ export default function AdminPage() {
                       return matches && visibility;
                     }).map((item) => <tr key={item.id}><td><strong>{item.title}</strong><small>Community #{item.id}</small></td><td>{item.organiser_name}<small>Account #{item.organiser_id}</small></td><td>{item.member_count}</td><td>{dateLabel(item.created_at)}</td><td><StatusPill value={item.is_public ? "public" : "hidden"}/></td><td><button className={`admin-button ${item.is_public ? "admin-button--danger" : "admin-button--success"}`} onClick={() => setCommunityPublic(item,!item.is_public)}>{item.is_public ? "Hide community" : "Restore visibility"}</button></td></tr>)}
                   </tbody></TableShell> : <TableEmpty title="No communities match"/>}</Panel>
+                  <LoadMoreRows meta={listMeta.communities} busy={moreBusy === "communities"} onClick={() => loadMore("communities")} />
                 </>
               )}
 
@@ -828,6 +908,7 @@ export default function AdminPage() {
                   <Panel>{data.devices.filter((device) => statusFilter === "all" || (statusFilter === "active" ? device.is_active : !device.is_active)).length ? <TableShell><thead><tr><th>Device</th><th>Event</th><th>Registered user</th><th>Registered</th><th>Last sync</th><th>Status</th><th>Action</th></tr></thead><tbody>
                     {data.devices.filter((device) => statusFilter === "all" || (statusFilter === "active" ? device.is_active : !device.is_active)).map((device) => <tr key={device.id}><td><strong>{device.label}</strong><small>Device #{device.id}</small></td><td>Event #{device.event_id}</td><td>User #{device.user_id}</td><td>{dateTimeLabel(device.created_at)}</td><td>{dateTimeLabel(device.last_synced_at)}</td><td><StatusPill value={device.is_active ? "active" : "revoked"}/></td><td><button className={`admin-button ${device.is_active ? "admin-button--danger" : "admin-button--success"}`} onClick={() => setDeviceActive(device,!device.is_active)}>{device.is_active ? "Revoke device" : "Reactivate"}</button></td></tr>)}
                   </tbody></TableShell> : <TableEmpty title="No check-in devices match"/>}</Panel>
+                  <LoadMoreRows meta={listMeta.devices} busy={moreBusy === "devices"} onClick={() => loadMore("devices")} />
                 </>
               )}
 
@@ -845,6 +926,7 @@ export default function AdminPage() {
                       return <tr key={session.id}><td>#{session.id}</td><td><strong>{target?.name || `User #${session.user_id}`}</strong><small>{target?.email || "User details not on this page"}</small></td><td>{session.remember_me ? "Remember me · 90 days" : "Standard · 7 days"}</td><td>{dateTimeLabel(session.created_at)}</td><td>{dateTimeLabel(session.last_used_at)}</td><td>{dateTimeLabel(session.expires_at)}</td><td><button className="admin-button admin-button--danger" onClick={() => target && revokeSessions(target)} disabled={!target || busyKey === `sessions-${session.user_id}`}>Sign out user</button></td></tr>;
                     })}
                   </tbody></TableShell> : <TableEmpty title="No active sessions" description="No unrevoked, unexpired sessions were returned by the API."/>}</Panel>
+                  <LoadMoreRows meta={listMeta.sessions} busy={moreBusy === "sessions"} onClick={() => loadMore("sessions")} />
                 </>
               )}
 
