@@ -607,9 +607,9 @@ export default function OrganiserPage() {
                   <article className="studio-stat"><div><strong>{formatMoney(eventReport.total_revenue_minor, eventReport.currency)}</strong><span>Recorded revenue</span></div></article>
                 </div>
                 <div className="table-wrap"><table className="data-table">
-                  <thead><tr><th>Ticket type</th><th>Price</th><th>Quantity</th><th>Sold</th><th>Checked in</th><th>Remaining</th></tr></thead>
+                  <thead><tr><th>Ticket type</th><th>Sold</th><th>Checked in</th><th>Remaining</th><th>Revenue</th></tr></thead>
                   <tbody>{(eventReport.tiers || []).map((tier) => (
-                    <tr key={tier.tier_id}><td>{tier.name}</td><td>{formatMoney(tier.price_minor, eventReport.currency)}</td><td>{tier.quantity}</td><td>{tier.sold}</td><td>{tier.checked_in}</td><td>{tier.remaining}</td></tr>
+                    <tr key={tier.tier_id}><td>{tier.name}</td><td>{tier.sold}</td><td>{tier.checked_in}</td><td>{tier.remaining}</td><td>{formatMoney(tier.revenue_minor, eventReport.currency)}</td></tr>
                   ))}</tbody>
                 </table></div>
               </>
