@@ -104,7 +104,16 @@ export const endpoints = {
     decideRefund: (refundId) => `/admin/refunds/${refundId}`,
     activity: "/admin/activity",
     stats: "/admin/stats",
+    analytics: "/admin/analytics",
     insights: "/admin/insights",
+  },
+  adminSubscriptions: {
+    plans: "/admin/subscriptions/plans",
+    subscriptions: "/admin/subscriptions",
+    subscriptionStatus: (subscriptionId) => `/admin/subscriptions/${subscriptionId}/status`,
+    adjustCredits: "/admin/subscriptions/credits/adjust",
+    revenue: "/admin/subscriptions/revenue",
+    seedDefaults: "/admin/subscriptions/seed-defaults",
   },
   crew: {
     invite: (eventId) => `/crew/events/${eventId}/invitations`,
@@ -134,6 +143,7 @@ export const endpoints = {
   },
   promoters: {
     apply: "/promoters/applications",
+    applications: "/promoters/applications",
     applications: "/promoters/applications",
     decide: (applicationId) => `/promoters/applications/${applicationId}`,
     me: "/promoters/me",

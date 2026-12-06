@@ -1,462 +1,766 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  AlertTriangle,
-  BadgeCheck,
-  ExternalLink,
-  Search,
-  ShieldCheck,
+  Activity, AlertTriangle, ArrowDownRight, ArrowUpRight, BadgeCheck,
+  Building2, CalendarDays, CheckCircle2, ChevronRight, CreditCard,
+  Download, ExternalLink, FileImage, Filter, LayoutDashboard, LoaderCircle,
+  Megaphone, RefreshCw, Search, ShieldCheck, Ticket, Users, Wallet,
+  XCircle, Sparkles, Clock3, Image as ImageIcon, Settings2,
 } from "lucide-react";
+import {
+  Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer,
+  Tooltip, XAxis, YAxis,
+} from "recharts";
 import usePageTitle from "../../hooks/usePageTitle";
-import useAsync from "../../hooks/useAsync";
-import { readErrorMessage } from "../../services/api";
 import { useAuth } from "../../context/useAuth";
-import PageHeading from "../../components/common/PageHeading";
-import EmptyState from "../../components/common/EmptyState";
-import Alert from "../../components/common/Alert";
-import { formatEventDate, formatMoney } from "../../utils/format";
-import { eventImage } from "../../utils/eventMedia";
-
-// adminService not defined in gateTix.js! Need to add. We'll use request/endpoints directly.
-import { request } from "../../services/gateTix";
+import { request, buildQuery } from "../../services/gateTix";
 import { endpoints } from "../../services/endpoints";
+import { readErrorMessage } from "../../services/api";
+import { formatMoney } from "../../utils/format";
+import { eventImage } from "../../utils/eventMedia";
+import "../../styles/admin.css";
 
-const adminApi = {
-  stats: () => request({ method: "get", url: endpoints.admin.stats }),
-  activity: () => request({ method: "get", url: endpoints.admin.activity }),
-  organisers: () => request({ method: "get", url: endpoints.admin.organisers }),
-  decideOrganiser: (id, status) => request({ method: "patch", url: endpoints.admin.decideOrganiser(id), data: { status } }),
-  events: () => request({ method: "get", url: `${endpoints.admin.events}?size=100` }),
-  moderateEvent: (id, status) => request({ method: "patch", url: endpoints.admin.moderateEvent(id), data: { status } }),
-  users: () => request({ method: "get", url: `${endpoints.admin.users}?size=100` }),
-  updateUser: (id, is_active) => request({ method: "patch", url: endpoints.admin.updateUser(id), data: { is_active } }),
-  orders: () => request({ method: "get", url: endpoints.admin.orders }),
-  refunds: () => request({ method: "get", url: endpoints.admin.refunds }),
-  decideRefund: (id, status) => request({ method: "patch", url: endpoints.admin.decideRefund(id), data: { status } }),
-  insights: () => request({ method: "get", url: endpoints.insights.admin }),
+const NAV_ITEMS = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "events", label: "Events", icon: CalendarDays },
+  { id: "organisers", label: "Organisers", icon: Building2 },
+  { id: "users", label: "Users & attendees", icon: Users },
+  { id: "orders", label: "Orders & payments", icon: CreditCard },
+  { id: "refunds", label: "Refunds", icon: Wallet },
+  { id: "promoters", label: "Promoters", icon: Megaphone },
+  { id: "subscriptions", label: "Subscriptions & AI", icon: Sparkles },
+  { id: "content", label: "Content & listings", icon: ImageIcon },
+  { id: "activity", label: "Audit activity", icon: ShieldCheck },
+];
+
+const EMPTY = {
+  stats: null, insights: null, analytics: null, organisers: [], events: [],
+  users: [], orders: [], refunds: [], promoters: [], subscriptions: [],
+  plans: [], subscriptionRevenue: null, activity: [],
 };
 
+const unwrap = (value) => value?.items || value || [];
+const dateLabel = (value) => {
+  if (!value) return "—";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime())
+    ? "—"
+    : new Intl.DateTimeFormat("en-NG", { dateStyle: "medium" }).format(parsed);
+};
+const dateTimeLabel = (value) => {
+  if (!value) return "—";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime())
+    ? "—"
+    : new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeStyle: "short" }).format(parsed);
+};
+const money = (amount, currency = "NGN") => formatMoney(Number(amount || 0), currency);
+const chartDay = (value) => new Intl.DateTimeFormat("en-NG", { day: "numeric", month: "short" })
+  .format(new Date(`${value}T00:00:00`));
+
+function StatusPill({ value }) {
+  const safe = String(value || "unknown").toLowerCase().replace(/[^a-z0-9_-]/g, "-");
+  return <span className={`admin-status admin-status--${safe}`}>{value || "Unknown"}</span>;
+}
+
+function StatCard({ label, value, note, icon: Icon, tone = "blue" }) {
+  return (
+    <article className="admin-stat-card">
+      <span className={`admin-stat-icon admin-stat-icon--${tone}`}><Icon size={19} /></span>
+      <div className="admin-stat-copy">
+        <span>{label}</span>
+        <strong>{value ?? "—"}</strong>
+        {note && <small>{note}</small>}
+      </div>
+    </article>
+  );
+}
+
+function SectionHeader({ eyebrow, title, description, right }) {
+  return (
+    <div className="admin-section-header">
+      <div>
+        {eyebrow && <span className="admin-eyebrow">{eyebrow}</span>}
+        <h2>{title}</h2>
+        {description && <p>{description}</p>}
+      </div>
+      {right}
+    </div>
+  );
+}
+
+function SearchField({ value, onChange, placeholder }) {
+  return (
+    <label className="admin-search">
+      <Search size={17} />
+      <input value={value} onChange={(event) => onChange(event.target.value)} placeholder={placeholder} />
+    </label>
+  );
+}
+
+function TableEmpty({ title = "Nothing to show yet", description = "Records will appear here when the platform has activity." }) {
+  return (
+    <div className="admin-empty">
+      <span><Activity size={22} /></span>
+      <strong>{title}</strong>
+      <p>{description}</p>
+    </div>
+  );
+}
+
+function Panel({ children, className = "" }) {
+  return <section className={`admin-panel ${className}`}>{children}</section>;
+}
+
+function TableShell({ children }) {
+  return <div className="admin-table-scroll"><table className="admin-table">{children}</table></div>;
+}
+
 export default function AdminPage() {
-  usePageTitle("Admin");
+  usePageTitle("Admin control centre");
   const { user } = useAuth();
-  const [tab, setTab] = useState("overview");
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-  const [eventQuery, setEventQuery] = useState("");
-  const [userQuery, setUserQuery] = useState("");
+  const [section, setSection] = useState("overview");
+  const [days, setDays] = useState(30);
+  const [data, setData] = useState(EMPTY);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [loadIssues, setLoadIssues] = useState([]);
+  const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [notice, setNotice] = useState({ type: "", message: "" });
+  const [busyKey, setBusyKey] = useState("");
+  const [artworkEvent, setArtworkEvent] = useState(null);
+  const [artworkDraft, setArtworkDraft] = useState({});
+  const [artworkFile, setArtworkFile] = useState(null);
+  const [editingPlan, setEditingPlan] = useState(null);
+  const [planDraft, setPlanDraft] = useState({});
+  const [creditDraft, setCreditDraft] = useState({
+    user_id: "", audience: "attendee", delta: "", reason: "",
+  });
+  const [newPlan, setNewPlan] = useState({
+    code: "", audience: "attendee", name: "", tagline: "", description: "",
+    price_minor: "0", annual_price_minor: "0", currency: "NGN",
+    ai_credits_monthly: "0", rank: "1", sort_order: "0",
+    benefits: "", capabilities: "", is_active: true, is_recommended: false,
+  });
 
-  const statsLoader = useCallback(() => adminApi.stats().catch(() => null), []);
-  const { data: stats } = useAsync(statsLoader, []);
+  const loadData = useCallback(async (quiet = false) => {
+    if (quiet) setRefreshing(true);
+    else setLoading(true);
+    const jobs = [
+      ["stats", () => request({ method: "get", url: endpoints.admin.stats })],
+      ["insights", () => request({ method: "get", url: endpoints.insights.admin })],
+      ["analytics", () => request({ method: "get", url: endpoints.admin.analytics, params: { days } })],
+      ["organisers", () => request({ method: "get", url: endpoints.admin.organisers, params: { page: 1, size: 100 } })],
+      ["events", () => request({ method: "get", url: endpoints.admin.events, params: { page: 1, size: 100 } })],
+      ["users", () => request({ method: "get", url: endpoints.admin.users, params: { page: 1, size: 100 } })],
+      ["orders", () => request({ method: "get", url: endpoints.admin.orders, params: { page: 1, size: 100 } })],
+      ["refunds", () => request({ method: "get", url: endpoints.admin.refunds, params: { page: 1, size: 100 } })],
+      ["promoters", () => request({ method: "get", url: endpoints.promoters.applications, params: { page: 1, size: 100 } })],
+      ["subscriptions", () => request({ method: "get", url: endpoints.adminSubscriptions.subscriptions, params: { limit: 200 } })],
+      ["plans", () => request({ method: "get", url: endpoints.adminSubscriptions.plans })],
+      ["subscriptionRevenue", () => request({ method: "get", url: endpoints.adminSubscriptions.revenue })],
+      ["activity", () => request({ method: "get", url: endpoints.admin.activity, params: { limit: 100 } })],
+    ];
+    const settled = await Promise.allSettled(jobs.map(([, run]) => run()));
+    const next = {};
+    const issues = [];
+    settled.forEach((result, index) => {
+      const [key] = jobs[index];
+      if (result.status === "fulfilled") next[key] = key === "activity"
+        ? unwrap(result.value)
+        : ["organisers", "events", "users", "orders", "refunds", "promoters"].includes(key)
+          ? unwrap(result.value)
+          : result.value;
+      else issues.push({ key, message: readErrorMessage(result.reason) });
+    });
+    setData((current) => ({ ...current, ...next }));
+    setLoadIssues(issues);
+    setLoading(false);
+    setRefreshing(false);
+  }, [days]);
 
-  const insightsLoader = useCallback(() => adminApi.insights().catch(() => null), []);
-  const { data: insights } = useAsync(insightsLoader, []);
-  const totals = insights?.totals || {};
-  const revenueByCurrency = Object.entries(stats?.revenue_by_currency_minor || {});
-  const revenueMinor = revenueByCurrency.reduce((sum, [, value]) => sum + Number(value || 0), 0);
-  const revenueLabel = revenueByCurrency.length > 1
-    ? revenueByCurrency.map(([currency, value]) => formatMoney(value, currency)).join(" · ")
-    : formatMoney(revenueMinor, revenueByCurrency[0]?.[0] || "NGN");
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
 
-  const organisersLoader = useCallback(() => adminApi.organisers(), []);
-  const { data: orgsData, reload: reloadOrgs } = useAsync(organisersLoader, []);
-  const orgs = orgsData?.items || orgsData || [];
-
-  const eventsLoader = useCallback(() => adminApi.events(), []);
-  const { data: adminEventsData, reload: reloadEvents } = useAsync(eventsLoader, []);
-  const adminEvents = useMemo(
-    () => adminEventsData?.items || adminEventsData || [],
-    [adminEventsData],
+  const counts = data.insights?.totals || {};
+  const pendingOrganisers = data.organisers.filter((item) => item.status === "pending").length;
+  const pendingRefunds = data.refunds.filter((item) => item.status === "pending").length;
+  const pendingPromoters = data.promoters.filter((item) => item.status === "pending").length;
+  const externalEvents = data.events.filter((item) => item.is_external);
+  const unverifiedEvents = externalEvents.filter((item) =>
+    ["needs_verification", "unverified"].includes(item.verification_status),
   );
 
-  const usersLoader = useCallback(() => adminApi.users(), []);
-  const { data: usersData, reload: reloadUsers } = useAsync(usersLoader, []);
-  const users = useMemo(() => usersData?.items || usersData || [], [usersData]);
+  const salesChart = useMemo(() => (data.analytics?.sales_by_day || []).map((item) => ({
+    day: chartDay(item.day),
+    tickets: item.tickets_sold,
+    orders: item.paid_orders,
+  })), [data.analytics]);
+  const checkinChart = useMemo(() => (data.analytics?.checkins_by_day || []).map((item) => ({
+    day: chartDay(item.day),
+    checkins: item.checkins,
+  })), [data.analytics]);
 
-  const ordersLoader = useCallback(() => adminApi.orders(), []);
-  const { data: ordersData } = useAsync(ordersLoader, []);
-  const adminOrders = ordersData?.items || ordersData || [];
+  const filteredEvents = useMemo(() => data.events.filter((item) => {
+    const term = query.trim().toLowerCase();
+    const matchesTerm = !term || [
+      item.title, item.city, item.venue, item.organiser_name, item.source_name, item.status,
+    ].filter(Boolean).join(" ").toLowerCase().includes(term);
+    const matchesStatus = statusFilter === "all" || item.status === statusFilter;
+    return matchesTerm && matchesStatus;
+  }), [data.events, query, statusFilter]);
 
-  const refundsLoader = useCallback(() => adminApi.refunds(), []);
-  const { data: refundsData, reload: reloadRefunds } = useAsync(refundsLoader, []);
-  const refunds = refundsData?.items || refundsData || [];
+  const filteredUsers = useMemo(() => data.users.filter((item) => {
+    const term = query.trim().toLowerCase();
+    const matchesTerm = !term || [item.name, item.email, item.role].filter(Boolean)
+      .join(" ").toLowerCase().includes(term);
+    const matchesStatus = statusFilter === "all"
+      || (statusFilter === "active" ? item.is_active : !item.is_active);
+    return matchesTerm && matchesStatus;
+  }), [data.users, query, statusFilter]);
 
-  const activityLoader = useCallback(() => adminApi.activity(), []);
-  const { data: activityData } = useAsync(activityLoader, []);
-  const activity = activityData?.items || activityData || [];
+  const filteredOrganisers = useMemo(() => data.organisers.filter((item) => {
+    const term = query.trim().toLowerCase();
+    const matchesTerm = !term || [item.organisation_name, item.user_id, item.status]
+      .filter(Boolean).join(" ").toLowerCase().includes(term);
+    return matchesTerm && (statusFilter === "all" || item.status === statusFilter);
+  }), [data.organisers, query, statusFilter]);
 
-  const pendingOrganisers = orgs.filter((item) => item.status === "pending").length;
-  const pendingRefunds = refunds.filter((item) => item.status === "pending").length;
-  const externalEvents = adminEvents.filter((item) => item.is_external);
-  const unverifiedListings = externalEvents.filter(
-    (item) => item.verification_status === "needs_verification",
-  ).length;
+  const filteredOrders = useMemo(() => data.orders.filter((item) => {
+    const term = query.trim().toLowerCase();
+    const matchesTerm = !term || [item.id, item.attendee_name, item.event_title, item.status]
+      .filter(Boolean).join(" ").toLowerCase().includes(term);
+    return matchesTerm && (statusFilter === "all" || item.status === statusFilter);
+  }), [data.orders, query, statusFilter]);
 
-  const filteredEvents = useMemo(() => {
-    const term = eventQuery.trim().toLowerCase();
-    if (!term) return adminEvents;
-    return adminEvents.filter((item) =>
-      [item.title, item.city, item.source_name, item.organiser_name, item.status]
-        .join(" ")
-        .toLowerCase()
-        .includes(term),
+  const filteredRefunds = useMemo(() => data.refunds.filter((item) => {
+    const term = query.trim().toLowerCase();
+    const matchesTerm = !term || [item.id, item.order_id, item.reason, item.status]
+      .filter(Boolean).join(" ").toLowerCase().includes(term);
+    return matchesTerm && (statusFilter === "all" || item.status === statusFilter);
+  }), [data.refunds, query, statusFilter]);
+
+  const filteredPromoters = useMemo(() => data.promoters.filter((item) =>
+    statusFilter === "all" || item.status === statusFilter
+  ), [data.promoters, statusFilter]);
+
+  async function perform(key, action, successMessage) {
+    setBusyKey(key);
+    setNotice({ type: "", message: "" });
+    try {
+      await action();
+      setNotice({ type: "success", message: successMessage });
+      await loadData(true);
+    } catch (error) {
+      setNotice({ type: "error", message: readErrorMessage(error) });
+    } finally {
+      setBusyKey("");
+    }
+  }
+
+  const decideOrganiser = (id, status) => perform(
+    `organiser-${id}`,
+    () => request({ method: "patch", url: endpoints.admin.decideOrganiser(id), data: { status } }),
+    `Organiser application ${status}.`,
+  );
+  const moderateEvent = (event, status) => perform(
+    `event-${event.id}`,
+    () => request({ method: "patch", url: endpoints.admin.moderateEvent(event.id), data: { status } }),
+    `Event ${status}.`,
+  );
+  const updateUser = (target, is_active) => perform(
+    `user-${target.id}`,
+    () => request({ method: "patch", url: endpoints.admin.updateUser(target.id), data: { is_active } }),
+    "User account updated.",
+  );
+  const decideRefund = (refund, status) => perform(
+    `refund-${refund.id}`,
+    () => request({ method: "patch", url: endpoints.admin.decideRefund(refund.id), data: { status } }),
+    `Refund request ${status}.`,
+  );
+  const decidePromoter = (application, status) => perform(
+    `promoter-${application.id}`,
+    () => request({ method: "patch", url: `${endpoints.promoters.applications}/${application.id}`, data: { status } }),
+    `Promoter application ${status}.`,
+  );
+
+  function openArtwork(event) {
+    setArtworkEvent(event);
+    setArtworkDraft({
+      poster_credit: event.flyer_credit || "",
+      flyer_is_official: Boolean(event.flyer_is_official),
+      verification_status: event.verification_status || "needs_verification",
+    });
+    setArtworkFile(null);
+  }
+
+  async function saveArtwork(event) {
+    event.preventDefault();
+    if (!artworkEvent) return;
+    const form = new FormData();
+    form.append("poster_credit", artworkDraft.poster_credit || "");
+    form.append("flyer_is_official", String(Boolean(artworkDraft.flyer_is_official)));
+    form.append("verification_status", artworkDraft.verification_status);
+    if (artworkFile) form.append("file", artworkFile);
+    await perform(
+      `artwork-${artworkEvent.id}`,
+      () => request({
+        method: "put",
+        url: `/admin/events/${artworkEvent.id}/artwork`,
+        data: form,
+        headers: { "Content-Type": "multipart/form-data" },
+      }),
+      "Event artwork and verification details saved.",
     );
-  }, [adminEvents, eventQuery]);
+    setArtworkEvent(null);
+  }
 
-  const filteredUsers = useMemo(() => {
-    const term = userQuery.trim().toLowerCase();
-    if (!term) return users;
-    return users.filter((item) =>
-      [item.name, item.email, item.role].join(" ").toLowerCase().includes(term),
+  function startPlanEdit(plan) {
+    setEditingPlan(plan.id);
+    setPlanDraft({
+      name: plan.name,
+      tagline: plan.tagline || "",
+      description: plan.description || "",
+      price_minor: String(plan.price_minor),
+      annual_price_minor: String(plan.annual_price_minor),
+      ai_credits_monthly: String(plan.ai_credits_monthly),
+      rank: String(plan.rank),
+      sort_order: String(plan.sort_order),
+      is_active: Boolean(plan.is_active),
+      is_recommended: Boolean(plan.is_recommended),
+    });
+  }
+
+  async function savePlan(event) {
+    event.preventDefault();
+    const plan = data.plans.find((item) => item.id === editingPlan);
+    if (!plan) return;
+    const payload = {
+      ...planDraft,
+      price_minor: Number(planDraft.price_minor),
+      annual_price_minor: Number(planDraft.annual_price_minor),
+      ai_credits_monthly: Number(planDraft.ai_credits_monthly),
+      rank: Number(planDraft.rank),
+      sort_order: Number(planDraft.sort_order),
+    };
+    await perform(
+      `plan-${plan.id}`,
+      () => request({ method: "patch", url: `${endpoints.adminSubscriptions.plans}/${plan.id}`, data: payload }),
+      "Subscription plan updated.",
     );
-  }, [users, userQuery]);
+    setEditingPlan(null);
+  }
+
+  async function createPlan(event) {
+    event.preventDefault();
+    const payload = {
+      ...newPlan,
+      price_minor: Number(newPlan.price_minor),
+      annual_price_minor: Number(newPlan.annual_price_minor),
+      ai_credits_monthly: Number(newPlan.ai_credits_monthly),
+      rank: Number(newPlan.rank),
+      sort_order: Number(newPlan.sort_order),
+      benefits: newPlan.benefits.split("\n").map((x) => x.trim()).filter(Boolean),
+      capabilities: newPlan.capabilities.split(",").map((x) => x.trim()).filter(Boolean),
+    };
+    await perform(
+      "create-plan",
+      () => request({ method: "post", url: endpoints.adminSubscriptions.plans, data: payload }),
+      "Subscription plan created.",
+    );
+    setNewPlan({
+      code: "", audience: "attendee", name: "", tagline: "", description: "",
+      price_minor: "0", annual_price_minor: "0", currency: "NGN",
+      ai_credits_monthly: "0", rank: "1", sort_order: "0",
+      benefits: "", capabilities: "", is_active: true, is_recommended: false,
+    });
+  }
+
+  async function adjustCredits(event) {
+    event.preventDefault();
+    await perform(
+      "adjust-credits",
+      () => request({
+        method: "post",
+        url: endpoints.adminSubscriptions.adjustCredits,
+        data: {
+          user_id: Number(creditDraft.user_id),
+          audience: creditDraft.audience,
+          delta: Number(creditDraft.delta),
+          reason: creditDraft.reason,
+        },
+      }),
+      "AI credit balance adjusted and recorded.",
+    );
+    setCreditDraft({ user_id: "", audience: "attendee", delta: "", reason: "" });
+  }
+
+  const activeNav = NAV_ITEMS.find((item) => item.id === section) || NAV_ITEMS[0];
+  const formattedRevenue = data.stats?.revenue_by_currency_minor || {};
+  const revenueEntries = Object.entries(formattedRevenue);
+  const statusBars = (data.insights?.events_by_status || []).map((item) => ({
+    status: item.key, count: item.count,
+  }));
 
   if (!user || user.role !== "admin") {
     return (
       <section className="container section">
-        <PageHeading title="Admin" />
-        <Alert tone="error">Admin access required.</Alert>
+        <div className="admin-access-denied">
+          <ShieldCheck size={28} />
+          <h2>Administrator access required</h2>
+          <p>This area is restricted to authorised GateTix administrators.</p>
+        </div>
       </section>
     );
   }
 
-  async function decideOrg(id, status) {
-    try {
-      await adminApi.decideOrganiser(id, status);
-      setSuccess(`Application ${status}.`);
-      reloadOrgs();
-    } catch (e) {
-      setError(readErrorMessage(e));
-    }
-  }
-
-  async function moderateEvent(id, status) {
-    try {
-      await adminApi.moderateEvent(id, status);
-      setSuccess(`Event ${status}.`);
-      reloadEvents();
-    } catch (e) {
-      setError(readErrorMessage(e));
-    }
-  }
-
-  async function toggleUser(id, is_active) {
-    try {
-      await adminApi.updateUser(id, is_active);
-      setSuccess("User updated.");
-      reloadUsers();
-    } catch (e) {
-      setError(readErrorMessage(e));
-    }
-  }
-
-  async function decideRefund(id, status) {
-    try {
-      await adminApi.decideRefund(id, status);
-      setSuccess(`Refund ${status}.`);
-      reloadRefunds();
-    } catch (e) {
-      setError(readErrorMessage(e));
-    }
-  }
-
   return (
-    <section className="container section">
-      <PageHeading eyebrow="ADMIN" title="Platform management" description="Review applications, moderate events and manage users." />
-
-      {error && <Alert tone="error">{error}</Alert>}
-      {success && <Alert tone="success">{success}</Alert>}
-
-      <div className="tab-row">
-        {["overview", "organisers", "events", "content", "users", "orders", "refunds", "activity"].map((t) => (
-          <button
-            key={t}
-            type="button"
-            className={`tab ${tab === t ? "is-active" : ""}`}
-            onClick={() => setTab(t)}
-          >
-            {t.charAt(0).toUpperCase() + t.slice(1)}
-          </button>
-        ))}
-      </div>
-
-      {tab === "overview" && (
-        <>
-          <div className="dashboard-grid">
-            <article className="stat-card"><span className="muted">Users</span><strong>{totals.users ?? users.length}</strong></article>
-            <article className="stat-card"><span className="muted">Events</span><strong>{stats?.total_events ?? adminEvents.length}</strong></article>
-            <article className="stat-card"><span className="muted">Tickets sold</span><strong>{stats?.tickets_sold ?? 0}</strong></article>
-            <article className="stat-card"><span className="muted">Revenue</span><strong>{revenueLabel}</strong></article>
-          </div>
-
-          <div className="admin-attention">
-            <article className="admin-attention-card">
-              <span className="admin-attention-icon"><BadgeCheck size={18} /></span>
-              <div><strong>{pendingOrganisers}</strong><span>Organiser applications waiting</span></div>
-              <button type="button" className="text-link" onClick={() => setTab("organisers")}>Review</button>
-            </article>
-            <article className="admin-attention-card">
-              <span className="admin-attention-icon is-amber"><AlertTriangle size={18} /></span>
-              <div><strong>{unverifiedListings}</strong><span>Listings awaiting verification</span></div>
-              <button type="button" className="text-link" onClick={() => setTab("content")}>Inspect</button>
-            </article>
-            <article className="admin-attention-card">
-              <span className="admin-attention-icon is-green"><ShieldCheck size={18} /></span>
-              <div><strong>{pendingRefunds}</strong><span>Refund requests waiting</span></div>
-              <button type="button" className="text-link" onClick={() => setTab("refunds")}>Review</button>
-            </article>
-          </div>
-        </>
-      )}
-
-      {tab === "organisers" && (
-        <div className="panel">
-          {orgs.length === 0 ? <EmptyState title="No applications" /> : (
-            <table className="data-table">
-              <thead><tr><th>ID</th><th>Org name</th><th>Status</th><th></th></tr></thead>
-              <tbody>
-                {orgs.map((a) => (
-                  <tr key={a.id}>
-                    <td>#{a.id}</td>
-                    <td>{a.organisation_name}</td>
-                    <td><span className={`badge badge-${a.status}`}>{a.status}</span></td>
-                    <td>
-                      {a.status === "pending" && (
-                        <>
-                          <button className="text-link" onClick={() => decideOrg(a.id, "approved")}>Approve</button>
-                          <button className="text-link" style={{ marginLeft: 12 }} onClick={() => decideOrg(a.id, "rejected")}>Reject</button>
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+    <div className="admin-workspace">
+      <aside className="admin-sidebar">
+        <div className="admin-sidebar-brand">
+          <span className="admin-brand-mark"><ShieldCheck size={21} /></span>
+          <span><strong>GateTix</strong><small>CONTROL CENTRE</small></span>
         </div>
-      )}
-
-      {tab === "events" && (
-        <div className="panel admin-table-panel">
-          <div className="admin-table-head">
-            <div className="search-bar admin-search">
-              <Search size={16} />
-              <input
-                aria-label="Search events"
-                placeholder="Search events, cities or sources…"
-                value={eventQuery}
-                onChange={(event) => setEventQuery(event.target.value)}
-              />
-            </div>
-            <span className="muted">{filteredEvents.length} events</span>
+        <div className="admin-workspace-label">WORKSPACE</div>
+        <nav className="admin-nav" aria-label="Admin navigation">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = section === item.id;
+            const badgeCount = item.id === "organisers" ? pendingOrganisers
+              : item.id === "refunds" ? pendingRefunds
+                : item.id === "promoters" ? pendingPromoters
+                  : item.id === "content" ? unverifiedEvents.length : 0;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className={`admin-nav-link ${active ? "is-active" : ""}`}
+                onClick={() => { setSection(item.id); setQuery(""); setStatusFilter("all"); }}
+                aria-current={active ? "page" : undefined}
+              >
+                <Icon size={18} />
+                <span>{item.label}</span>
+                {badgeCount > 0 && <em>{badgeCount > 99 ? "99+" : badgeCount}</em>}
+              </button>
+            );
+          })}
+        </nav>
+        <div className="admin-sidebar-bottom">
+          <div className="admin-security-note"><ShieldCheck size={16} /><span>Protected admin session</span></div>
+          <div className="admin-account-mini">
+            <span className="admin-avatar">{(user.name || "A").split(" ").map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</span>
+            <span><strong>{user.name}</strong><small>{user.email}</small></span>
           </div>
-          {filteredEvents.length === 0 ? <EmptyState title="No events match this search" /> : (
-            <div className="table-wrap">
-              <table className="data-table admin-table">
-                <thead><tr><th>Event</th><th>Date</th><th>Type</th><th>Status</th><th>Actions</th></tr></thead>
-                <tbody>
-                  {filteredEvents.map((e) => {
-                    const image = eventImage(e, 200);
-                    return (
-                      <tr key={e.id}>
-                        <td>
-                          <span className="admin-event-cell">
-                            <img src={image.src} alt="" loading="lazy" />
-                            <span>
-                              <strong>{e.title}</strong>
-                              <small>{[e.venue, e.city].filter(Boolean).join(", ")}</small>
-                            </span>
-                          </span>
-                        </td>
-                        <td>{formatEventDate(e.starts_at)}</td>
-                        <td>
-                          {e.is_external ? (
-                            <span className="badge badge-neutral">External</span>
-                          ) : (
-                            <span className="badge badge-purple">GateTix</span>
-                          )}
-                        </td>
-                        <td><span className={`badge badge-${e.status}`}>{e.status}</span></td>
-                        <td>
-                          <span className="admin-row-actions">
-                            <a className="text-link" href={`/events/${e.id}`} target="_blank" rel="noreferrer">
-                              View
-                            </a>
-                            {e.status !== "suspended" && (
-                              <button className="text-link" onClick={() => moderateEvent(e.id, "suspended")}>Suspend</button>
-                            )}
-                            {e.status === "suspended" && (
-                              <button className="text-link" onClick={() => moderateEvent(e.id, "published")}>Publish</button>
-                            )}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+        </div>
+      </aside>
+
+      <main className="admin-main">
+        <header className="admin-topbar">
+          <div className="admin-breadcrumb">
+            <span>GateTix</span><ChevronRight size={14} /><strong>{activeNav.label}</strong>
+          </div>
+          <div className="admin-top-actions">
+            <span className="admin-live-indicator"><i /> Platform administration</span>
+            <button type="button" className="admin-icon-button" onClick={() => loadData(true)} disabled={refreshing} aria-label="Refresh dashboard">
+              {refreshing ? <LoaderCircle className="spin" size={18} /> : <RefreshCw size={18} />}
+            </button>
+          </div>
+        </header>
+
+        <div className="admin-content">
+          {notice.message && (
+            <div className={`admin-notice admin-notice--${notice.type}`}>
+              {notice.type === "success" ? <CheckCircle2 size={17} /> : <AlertTriangle size={17} />}
+              <span>{notice.message}</span>
+              <button type="button" onClick={() => setNotice({ type: "", message: "" })} aria-label="Dismiss message"><XCircle size={17} /></button>
             </div>
           )}
-        </div>
-      )}
-
-      {tab === "content" && (
-        <div className="panel admin-table-panel">
-          <div className="admin-content-intro">
-            <div>
-              <h3>Curated listing verification</h3>
-              <p className="muted">
-                Every external listing keeps its source, last-checked date and artwork status.
-                GateTix does not issue tickets for these events.
-              </p>
-            </div>
-            <span className="badge badge-green">{externalEvents.length} external listings</span>
-          </div>
-          {externalEvents.length === 0 ? <EmptyState title="No curated listings" /> : (
-            <div className="table-wrap">
-              <table className="data-table admin-table">
-                <thead>
-                  <tr><th>Listing</th><th>Source</th><th>Checked</th><th>Artwork</th><th>Verification</th></tr>
-                </thead>
-                <tbody>
-                  {externalEvents.map((e) => (
-                    <tr key={e.id}>
-                      <td>
-                        <strong>{e.title}</strong>
-                        <small className="admin-subtle">{formatEventDate(e.starts_at)} · {e.city}</small>
-                      </td>
-                      <td>
-                        <a className="text-link" href={e.source_url || e.external_url} target="_blank" rel="noreferrer">
-                          {e.source_name || "Source"} <ExternalLink size={12} />
-                        </a>
-                      </td>
-                      <td>{e.last_verified_at ? formatEventDate(e.last_verified_at) : "Not recorded"}</td>
-                      <td>
-                        {e.flyer_is_official
-                          ? /photograph/i.test(e.flyer_credit || "")
-                            ? "Official photo"
-                            : "Official flyer"
-                          : e.flyer_credit
-                            ? "Illustrative"
-                            : "Pending"}
-                      </td>
-                      <td>
-                        <span className={`badge ${e.verification_status === "verified" ? "badge-green" : "badge-amber"}`}>
-                          {e.verification_status === "verified" ? "Verified" : "Needs review"}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          {loadIssues.length > 0 && (
+            <div className="admin-notice admin-notice--warning">
+              <AlertTriangle size={17} />
+              <span>Some dashboard modules could not load: {loadIssues.map((item) => item.key).join(", ")}. Refresh to retry; unavailable data is not presented as zero.</span>
             </div>
           )}
-        </div>
-      )}
+          {loading ? (
+            <div className="admin-loading"><LoaderCircle className="spin" size={27} /><span>Loading platform administration data…</span></div>
+          ) : (
+            <>
+              {section === "overview" && (
+                <>
+                  <SectionHeader
+                    eyebrow="PLATFORM OVERVIEW"
+                    title="Good day, administrator"
+                    description="A live operational view of GateTix events, ticket sales, users and platform activity."
+                    right={
+                      <label className="admin-period-select">
+                        <Filter size={15} />
+                        <select value={days} onChange={(event) => setDays(Number(event.target.value))}>
+                          <option value={7}>Last 7 days</option>
+                          <option value={30}>Last 30 days</option>
+                          <option value={90}>Last 90 days</option>
+                          <option value={180}>Last 180 days</option>
+                          <option value={365}>Last 365 days</option>
+                        </select>
+                      </label>
+                    }
+                  />
+                  <div className="admin-stats-grid">
+                    <StatCard label="Total users" value={counts.users} note={`${counts.active_users ?? 0} active accounts`} icon={Users} tone="blue" />
+                    <StatCard label="Total events" value={counts.events} note={`${counts.published_events ?? 0} published`} icon={CalendarDays} tone="purple" />
+                    <StatCard label="Tickets sold" value={counts.tickets_sold} note={`${counts.tickets_checked_in ?? 0} checked in`} icon={Ticket} tone="green" />
+                    <StatCard label="Paid orders" value={counts.paid_orders} note={`${counts.refunded_orders ?? 0} refunded orders`} icon={CreditCard} tone="orange" />
+                  </div>
+                  <div className="admin-attention-grid">
+                    <button type="button" onClick={() => setSection("organisers")} className="admin-attention-card">
+                      <span className="attention-icon attention-icon--purple"><Building2 size={18} /></span>
+                      <span><strong>{pendingOrganisers}</strong><small>Organiser applications awaiting review</small></span><ChevronRight size={17} />
+                    </button>
+                    <button type="button" onClick={() => setSection("refunds")} className="admin-attention-card">
+                      <span className="attention-icon attention-icon--orange"><Wallet size={18} /></span>
+                      <span><strong>{pendingRefunds}</strong><small>Refund requests awaiting a decision</small></span><ChevronRight size={17} />
+                    </button>
+                    <button type="button" onClick={() => setSection("promoters")} className="admin-attention-card">
+                      <span className="attention-icon attention-icon--blue"><Megaphone size={18} /></span>
+                      <span><strong>{pendingPromoters}</strong><small>Promoter applications awaiting review</small></span><ChevronRight size={17} />
+                    </button>
+                    <button type="button" onClick={() => setSection("content")} className="admin-attention-card">
+                      <span className="attention-icon attention-icon--green"><FileImage size={18} /></span>
+                      <span><strong>{unverifiedEvents.length}</strong><small>External listings needing verification</small></span><ChevronRight size={17} />
+                    </button>
+                  </div>
+                  <div className="admin-chart-grid">
+                    <Panel>
+                      <div className="admin-panel-heading"><div><h3>Ticket sales</h3><p>Paid tickets per day · {data.analytics?.days || days} day window</p></div><span className="admin-chart-tag">Verified paid orders</span></div>
+                      {salesChart.length ? (
+                        <div className="admin-chart">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <AreaChart data={salesChart} margin={{ top: 12, right: 8, left: -18, bottom: 0 }}>
+                              <defs><linearGradient id="ticketFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#7055e8" stopOpacity={0.28}/><stop offset="95%" stopColor="#7055e8" stopOpacity={0.02}/></linearGradient></defs>
+                              <CartesianGrid stroke="#edf0f6" strokeDasharray="4 4" vertical={false}/>
+                              <XAxis dataKey="day" tick={{ fill: "#8991a5", fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={24}/>
+                              <YAxis allowDecimals={false} tick={{ fill: "#8991a5", fontSize: 11 }} axisLine={false} tickLine={false}/>
+                              <Tooltip />
+                              <Area type="monotone" dataKey="tickets" name="Tickets sold" stroke="#7055e8" strokeWidth={2.5} fill="url(#ticketFill)" />
+                            </AreaChart>
+                          </ResponsiveContainer>
+                        </div>
+                      ) : <TableEmpty title="No sales data for this period" />}
+                    </Panel>
+                    <Panel>
+                      <div className="admin-panel-heading"><div><h3>Event check-ins</h3><p>Tickets successfully scanned per day</p></div><span className="admin-chart-tag">Used tickets</span></div>
+                      {checkinChart.length ? (
+                        <div className="admin-chart">
+                          <ResponsiveContainer width="100%" height="100%">
+                            <BarChart data={checkinChart} margin={{ top: 12, right: 8, left: -18, bottom: 0 }}>
+                              <CartesianGrid stroke="#edf0f6" strokeDasharray="4 4" vertical={false}/>
+                              <XAxis dataKey="day" tick={{ fill: "#8991a5", fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={24}/>
+                              <YAxis allowDecimals={false} tick={{ fill: "#8991a5", fontSize: 11 }} axisLine={false} tickLine={false}/>
+                              <Tooltip />
+                              <Bar dataKey="checkins" name="Check-ins" fill="#16a879" radius={[5, 5, 0, 0]} />
+                            </BarChart>
+                          </ResponsiveContainer>
+                        </div>
+                      ) : <TableEmpty title="No check-in data for this period" />}
+                    </Panel>
+                  </div>
+                  <div className="admin-lower-grid">
+                    <Panel>
+                      <div className="admin-panel-heading"><div><h3>Revenue by currency</h3><p>Paid order totals only · minor units converted for display</p></div></div>
+                      {revenueEntries.length ? <div className="admin-revenue-list">{revenueEntries.map(([currency, amount]) => (
+                        <div key={currency}><span>{currency}</span><strong>{money(amount, currency)}</strong></div>
+                      ))}</div> : <TableEmpty title="No paid revenue recorded" />}
+                    </Panel>
+                    <Panel>
+                      <div className="admin-panel-heading"><div><h3>Event status distribution</h3><p>Current event catalogue</p></div></div>
+                      {statusBars.length ? <div className="admin-chart admin-chart--compact">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={statusBars} layout="vertical" margin={{ top: 0, right: 12, left: 4, bottom: 0 }}>
+                            <CartesianGrid stroke="#edf0f6" strokeDasharray="4 4" horizontal={false}/>
+                            <XAxis type="number" allowDecimals={false} hide/>
+                            <YAxis type="category" dataKey="status" width={78} tick={{ fill: "#667085", fontSize: 11 }} axisLine={false} tickLine={false}/>
+                            <Tooltip/>
+                            <Bar dataKey="count" name="Events" fill="#4778d8" radius={[0, 5, 5, 0]}/>
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div> : <TableEmpty title="No event status data" />}
+                    </Panel>
+                  </div>
+                  <Panel>
+                    <div className="admin-panel-heading"><div><h3>Top events</h3><p>Highest paid ticket revenue in the platform analytics snapshot</p></div><button className="admin-link-button" onClick={() => setSection("events")}>Manage events <ChevronRight size={15}/></button></div>
+                    {(data.insights?.top_events || []).length ? (
+                      <TableShell><thead><tr><th>Event</th><th>Status</th><th>Tickets sold</th><th>Check-ins</th><th>Revenue</th></tr></thead><tbody>
+                        {data.insights.top_events.map((event) => <tr key={event.event_id}><td><strong>{event.title}</strong><small>Event #{event.event_id}</small></td><td><StatusPill value={event.status}/></td><td>{event.tickets_sold}</td><td>{event.tickets_checked_in}</td><td>{money(event.revenue_minor, event.currency)}</td></tr>)}
+                      </tbody></TableShell>
+                    ) : <TableEmpty title="No event performance data yet"/>}
+                  </Panel>
+                </>
+              )}
 
-      {tab === "users" && (
-        <div className="panel admin-table-panel">
-          <div className="admin-table-head">
-            <div className="search-bar admin-search">
-              <Search size={16} />
-              <input
-                aria-label="Search users"
-                placeholder="Search name, email or role…"
-                value={userQuery}
-                onChange={(event) => setUserQuery(event.target.value)}
-              />
-            </div>
-            <span className="muted">{filteredUsers.length} users</span>
-          </div>
-          {filteredUsers.length === 0 ? <EmptyState title="No users match this search" /> : (
-            <table className="data-table">
-              <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Active</th><th></th></tr></thead>
-              <tbody>
-                {filteredUsers.map((u) => (
-                  <tr key={u.id}>
-                    <td>#{u.id}</td>
-                    <td>{u.name}</td>
-                    <td>{u.email}</td>
-                    <td>{u.role}</td>
-                    <td>{u.is_active ? "Yes" : "No"}</td>
-                    <td>
-                      <button className="text-link" onClick={() => toggleUser(u.id, !u.is_active)}>
-                        {u.is_active ? "Deactivate" : "Activate"}
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+              {section === "organisers" && (
+                <>
+                  <SectionHeader eyebrow="PARTNER MANAGEMENT" title="Organiser applications" description="Review organiser applications before granting access to event creation and management." />
+                  <div className="admin-toolbar"><SearchField value={query} onChange={setQuery} placeholder="Search organisation or application ID…"/><select className="admin-select" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select><span className="admin-result-count">{filteredOrganisers.length} records loaded</span></div>
+                  <Panel>{filteredOrganisers.length ? <TableShell><thead><tr><th>Application</th><th>Organisation</th><th>Applicant ID</th><th>Submitted</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+                    {filteredOrganisers.map((item) => <tr key={item.id}><td>#{item.id}</td><td><strong>{item.organisation_name}</strong></td><td>{item.user_id}</td><td>{dateLabel(item.created_at)}</td><td><StatusPill value={item.status}/></td><td>{item.status === "pending" ? <div className="admin-row-actions"><button className="admin-button admin-button--success" onClick={() => decideOrganiser(item.id, "approved")} disabled={busyKey === `organiser-${item.id}`}>Approve</button><button className="admin-button admin-button--danger" onClick={() => decideOrganiser(item.id, "rejected")} disabled={busyKey === `organiser-${item.id}`}>Reject</button></div> : "Reviewed"}</td></tr>)}
+                  </tbody></TableShell> : <TableEmpty title="No organiser applications match"/>}</Panel>
+                </>
+              )}
+
+              {section === "events" && (
+                <>
+                  <SectionHeader eyebrow="EVENT OPERATIONS" title="Event management" description="Monitor the event catalogue, moderate published events and inspect event performance." />
+                  <div className="admin-toolbar"><SearchField value={query} onChange={setQuery} placeholder="Search title, venue, city or organiser…"/><select className="admin-select" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">All statuses</option>{["draft","published","suspended","cancelled"].map((item) => <option key={item} value={item}>{item}</option>)}</select><span className="admin-result-count">{filteredEvents.length} records loaded</span></div>
+                  <Panel>{filteredEvents.length ? <TableShell><thead><tr><th>Event</th><th>Type</th><th>Date</th><th>Status</th><th>Verification</th><th>Actions</th></tr></thead><tbody>
+                    {filteredEvents.map((event) => { const image = eventImage(event, 180); return <tr key={event.id}><td><div className="admin-event-cell"><img src={image.src} alt="" loading="lazy"/><span><strong>{event.title}</strong><small>{[event.venue,event.city].filter(Boolean).join(" · ")}</small></span></div></td><td><StatusPill value={event.is_external ? "External" : "GateTix"}/></td><td>{dateLabel(event.starts_at)}</td><td><StatusPill value={event.status}/></td><td>{event.is_external ? <StatusPill value={event.verification_status}/> : "—"}</td><td><div className="admin-row-actions"><a className="admin-link-button" href={`/events/${event.id}`} target="_blank" rel="noreferrer">View <ExternalLink size={13}/></a>{event.status === "published" && <button className="admin-button admin-button--danger" onClick={() => moderateEvent(event,"suspended")}>Suspend</button>}{event.status === "suspended" && <button className="admin-button admin-button--success" onClick={() => moderateEvent(event,"published")}>Restore</button>}</div></td></tr>;})}
+                  </tbody></TableShell> : <TableEmpty title="No events match"/>}</Panel>
+                </>
+              )}
+
+              {section === "users" && (
+                <>
+                  <SectionHeader eyebrow="ACCOUNT MANAGEMENT" title="Users & attendees" description="Search accounts, review roles and control attendee or organiser access. Administrator accounts have separate safeguards."/>
+                  <div className="admin-toolbar"><SearchField value={query} onChange={setQuery} placeholder="Search name, email or role…"/><select className="admin-select" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">All accounts</option><option value="active">Active</option><option value="inactive">Deactivated</option></select><span className="admin-result-count">{filteredUsers.length} records loaded</span></div>
+                  <Panel>{filteredUsers.length ? <TableShell><thead><tr><th>User</th><th>Role</th><th>Email verified</th><th>Account</th><th>Access control</th></tr></thead><tbody>
+                    {filteredUsers.map((target) => <tr key={target.id}><td><strong>{target.name}</strong><small>{target.email} · #{target.id}</small></td><td><StatusPill value={target.role}/></td><td>{target.is_email_verified ? "Verified" : "Unverified"}</td><td><StatusPill value={target.is_active ? "active" : "inactive"}/></td><td>{target.role === "admin" ? <span className="admin-muted-note">Protected administrator</span> : <button className={`admin-button ${target.is_active ? "admin-button--danger" : "admin-button--success"}`} onClick={() => updateUser(target,!target.is_active)} disabled={busyKey === `user-${target.id}`}>{target.is_active ? "Deactivate" : "Reactivate"}</button>}</td></tr>)}
+                  </tbody></TableShell> : <TableEmpty title="No users match"/>}</Panel>
+                </>
+              )}
+
+              {section === "orders" && (
+                <>
+                  <SectionHeader eyebrow="COMMERCE" title="Orders & payments" description="Review ticket orders, payment status and fulfilment. This list is read-only; payment status must be verified through the payment workflow."/>
+                  <div className="admin-toolbar"><SearchField value={query} onChange={setQuery} placeholder="Search order, attendee or event…"/><select className="admin-select" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">All statuses</option>{["pending","paid","expired","refunded"].map((item) => <option key={item}>{item}</option>)}</select><span className="admin-result-count">{filteredOrders.length} records loaded</span></div>
+                  <Panel>{filteredOrders.length ? <TableShell><thead><tr><th>Order</th><th>Attendee</th><th>Event</th><th>Quantity</th><th>Amount</th><th>Status</th><th>Created</th></tr></thead><tbody>
+                    {filteredOrders.map((order) => <tr key={order.id}><td>#{order.id}</td><td><strong>{order.attendee_name || `User #${order.attendee_id}`}</strong></td><td>{order.event_title || `Event #${order.event_id}`}</td><td>{order.quantity}</td><td>{money(order.total_minor,order.currency)}</td><td><StatusPill value={order.status}/></td><td>{dateTimeLabel(order.created_at)}</td></tr>)}
+                  </tbody></TableShell> : <TableEmpty title="No orders match"/>}</Panel>
+                </>
+              )}
+
+              {section === "refunds" && (
+                <>
+                  <SectionHeader eyebrow="PAYMENT OPERATIONS" title="Refund management" description="Inspect refund reasons and provider state. Approval triggers the backend refund workflow; the dashboard never marks a provider refund successful by itself."/>
+                  <div className="admin-toolbar"><SearchField value={query} onChange={setQuery} placeholder="Search refund or order ID…"/><select className="admin-select" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">All statuses</option>{["pending","approved","rejected","processing","successful","failed"].map((item) => <option key={item}>{item}</option>)}</select><span className="admin-result-count">{filteredRefunds.length} records loaded</span></div>
+                  <Panel>{filteredRefunds.length ? <TableShell><thead><tr><th>Refund</th><th>Order</th><th>Reason</th><th>Amount</th><th>Provider</th><th>Status</th><th>Decision</th></tr></thead><tbody>
+                    {filteredRefunds.map((refund) => <tr key={refund.id}><td>#{refund.id}<small>{dateLabel(refund.created_at)}</small></td><td>#{refund.order_id}</td><td className="admin-reason-cell">{refund.reason || "No reason supplied"}</td><td>{money(refund.amount_minor,refund.currency)}</td><td><span>{refund.provider_status || "—"}</span><small>{refund.provider_reference || ""}</small></td><td><StatusPill value={refund.status}/></td><td>{refund.status === "pending" ? <div className="admin-row-actions"><button className="admin-button admin-button--success" onClick={() => decideRefund(refund,"approved")}>Approve</button><button className="admin-button admin-button--danger" onClick={() => decideRefund(refund,"rejected")}>Reject</button></div> : "Final / processing"}</td></tr>)}
+                  </tbody></TableShell> : <TableEmpty title="No refund requests match"/>}</Panel>
+                </>
+              )}
+
+              {section === "promoters" && (
+                <>
+                  <SectionHeader eyebrow="GATETIX AGENTS" title="Promoter applications" description="Approve or reject promoter applications. Approval grants referral eligibility without changing the user's global account role."/>
+                  <div className="admin-toolbar"><select className="admin-select" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select><span className="admin-result-count">{filteredPromoters.length} records loaded</span></div>
+                  <Panel>{filteredPromoters.length ? <TableShell><thead><tr><th>Application</th><th>User ID</th><th>Submitted</th><th>Reviewed</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+                    {filteredPromoters.map((item) => <tr key={item.id}><td>#{item.id}</td><td>#{item.user_id}</td><td>{dateTimeLabel(item.created_at)}</td><td>{item.reviewed_at ? dateTimeLabel(item.reviewed_at) : "—"}</td><td><StatusPill value={item.status}/></td><td>{item.status === "pending" ? <div className="admin-row-actions"><button className="admin-button admin-button--success" onClick={() => decidePromoter(item,"approved")}>Approve</button><button className="admin-button admin-button--danger" onClick={() => decidePromoter(item,"rejected")}>Reject</button></div> : "Reviewed"}</td></tr>)}
+                  </tbody></TableShell> : <TableEmpty title="No promoter applications match"/>}</Panel>
+                </>
+              )}
+
+              {section === "subscriptions" && (
+                <>
+                  <SectionHeader eyebrow="MEMBERSHIP & AI" title="Subscriptions and AI operations" description="Manage plans and subscription status, inspect subscription revenue and adjust AI credits with a recorded reason."/>
+                  <div className="admin-stats-grid admin-stats-grid--three">
+                    <StatCard label="Active subscriptions" value={data.subscriptionRevenue?.active_subscriptions ?? "—"} note="Current platform total" icon={BadgeCheck} tone="green"/>
+                    <StatCard label="Successful payments" value={data.subscriptionRevenue?.successful_payments ?? "—"} note="Subscription payments" icon={CreditCard} tone="purple"/>
+                    <StatCard label="AI requests" value={data.subscriptionRevenue?.ai_requests ?? "—"} note={`${data.subscriptionRevenue?.ai_credits_used ?? 0} credits used`} icon={Sparkles} tone="blue"/>
+                  </div>
+                  <div className="admin-plan-grid">
+                    {data.plans.map((plan) => <article className="admin-plan-card" key={plan.id}>
+                      <div className="admin-plan-top"><span className="admin-plan-audience">{plan.audience}</span><StatusPill value={plan.is_active ? "active" : "inactive"}/></div>
+                      <h3>{plan.name}</h3><p>{plan.tagline || plan.description || plan.code}</p>
+                      <strong>{money(plan.price_minor,plan.currency)} <small>/ month</small></strong>
+                      <div className="admin-plan-meta"><span>Annual: {money(plan.annual_price_minor,plan.currency)}</span><span>{plan.ai_credits_monthly} AI credits / month</span></div>
+                      <div className="admin-row-actions"><button className="admin-button admin-button--secondary" onClick={() => startPlanEdit(plan)}>Edit plan</button><button className={`admin-button ${plan.is_active ? "admin-button--danger" : "admin-button--success"}`} onClick={() => perform(`plan-state-${plan.id}`,() => request({method:"patch",url:`${endpoints.adminSubscriptions.plans}/${plan.id}`,data:{is_active:!plan.is_active}}),`Plan ${plan.is_active ? "deactivated" : "activated"}.`)}>{plan.is_active ? "Deactivate" : "Activate"}</button></div>
+                    </article>)}
+                  </div>
+                  {editingPlan !== null && <Panel className="admin-form-panel"><div className="admin-panel-heading"><div><h3>Edit subscription plan</h3><p>Changes affect future purchases. Existing subscription price snapshots are preserved.</p></div><button className="admin-icon-button" onClick={() => setEditingPlan(null)} aria-label="Close editor"><X size={17}/></button></div>
+                    <form className="admin-form-grid" onSubmit={savePlan}>
+                      <label>Plan name<input value={planDraft.name || ""} onChange={(e) => setPlanDraft({...planDraft,name:e.target.value})} required/></label>
+                      <label>Tagline<input value={planDraft.tagline || ""} onChange={(e) => setPlanDraft({...planDraft,tagline:e.target.value})}/></label>
+                      <label>Monthly price (minor units)<input type="number" min="0" value={planDraft.price_minor || ""} onChange={(e) => setPlanDraft({...planDraft,price_minor:e.target.value})} required/></label>
+                      <label>Annual price (minor units)<input type="number" min="0" value={planDraft.annual_price_minor || ""} onChange={(e) => setPlanDraft({...planDraft,annual_price_minor:e.target.value})} required/></label>
+                      <label>Monthly AI credits<input type="number" min="0" value={planDraft.ai_credits_monthly || ""} onChange={(e) => setPlanDraft({...planDraft,ai_credits_monthly:e.target.value})}/></label>
+                      <label>Rank<input type="number" min="0" value={planDraft.rank || ""} onChange={(e) => setPlanDraft({...planDraft,rank:e.target.value})}/></label>
+                      <label className="admin-check-label"><input type="checkbox" checked={Boolean(planDraft.is_active)} onChange={(e) => setPlanDraft({...planDraft,is_active:e.target.checked})}/> Active</label>
+                      <label className="admin-check-label"><input type="checkbox" checked={Boolean(planDraft.is_recommended)} onChange={(e) => setPlanDraft({...planDraft,is_recommended:e.target.checked})}/> Recommended</label>
+                      <label className="admin-form-full">Description<textarea rows="2" value={planDraft.description || ""} onChange={(e) => setPlanDraft({...planDraft,description:e.target.value})}/></label>
+                      <div className="admin-form-actions"><button className="admin-button admin-button--secondary" type="button" onClick={() => setEditingPlan(null)}>Cancel</button><button className="admin-button admin-button--primary" type="submit" disabled={Boolean(busyKey)}>Save plan</button></div>
+                    </form>
+                  </Panel>}
+                  <Panel className="admin-form-panel"><div className="admin-panel-heading"><div><h3>Create a subscription plan</h3><p>Plan prices are supplied in currency minor units, not decimal naira amounts.</p></div></div>
+                    <form className="admin-form-grid" onSubmit={createPlan}>
+                      <label>Plan code<input value={newPlan.code} onChange={(e) => setNewPlan({...newPlan,code:e.target.value.toLowerCase().replace(/[^a-z0-9_]/g,"_")})} placeholder="attendee_plus" required minLength="3"/></label>
+                      <label>Plan name<input value={newPlan.name} onChange={(e) => setNewPlan({...newPlan,name:e.target.value})} required/></label>
+                      <label>Audience<select value={newPlan.audience} onChange={(e) => setNewPlan({...newPlan,audience:e.target.value})}><option value="attendee">Attendee</option><option value="organiser">Organiser</option></select></label>
+                      <label>Currency<input value={newPlan.currency} maxLength="3" onChange={(e) => setNewPlan({...newPlan,currency:e.target.value.toUpperCase()})}/></label>
+                      <label>Monthly price (minor units)<input type="number" min="0" value={newPlan.price_minor} onChange={(e) => setNewPlan({...newPlan,price_minor:e.target.value})}/></label>
+                      <label>Annual price (minor units)<input type="number" min="0" value={newPlan.annual_price_minor} onChange={(e) => setNewPlan({...newPlan,annual_price_minor:e.target.value})}/></label>
+                      <label>Monthly AI credits<input type="number" min="0" value={newPlan.ai_credits_monthly} onChange={(e) => setNewPlan({...newPlan,ai_credits_monthly:e.target.value})}/></label>
+                      <label>Rank<input type="number" min="0" value={newPlan.rank} onChange={(e) => setNewPlan({...newPlan,rank:e.target.value})}/></label>
+                      <label className="admin-form-full">Tagline<input value={newPlan.tagline} onChange={(e) => setNewPlan({...newPlan,tagline:e.target.value})}/></label>
+                      <label className="admin-form-full">Description<textarea rows="2" value={newPlan.description} onChange={(e) => setNewPlan({...newPlan,description:e.target.value})}/></label>
+                      <label className="admin-form-full">Benefits (one per line)<textarea rows="3" value={newPlan.benefits} onChange={(e) => setNewPlan({...newPlan,benefits:e.target.value})}/></label>
+                      <label className="admin-form-full">Capabilities (comma separated)<input value={newPlan.capabilities} onChange={(e) => setNewPlan({...newPlan,capabilities:e.target.value})}/></label>
+                      <label className="admin-check-label"><input type="checkbox" checked={newPlan.is_active} onChange={(e) => setNewPlan({...newPlan,is_active:e.target.checked})}/> Active</label>
+                      <label className="admin-check-label"><input type="checkbox" checked={newPlan.is_recommended} onChange={(e) => setNewPlan({...newPlan,is_recommended:e.target.checked})}/> Recommended</label>
+                      <div className="admin-form-actions"><button className="admin-button admin-button--primary" type="submit" disabled={Boolean(busyKey)}>Create plan</button></div>
+                    </form>
+                  </Panel>
+                  <Panel><div className="admin-panel-heading"><div><h3>Subscription revenue & AI usage</h3><p>{data.subscriptionRevenue?.estimated_cost_note || ""}</p></div></div>
+                    <div className="admin-revenue-list">{Object.entries(data.subscriptionRevenue?.by_currency_minor || {}).map(([currency,amount]) => <div key={currency}><span>Subscription revenue · {currency}</span><strong>{money(amount,currency)}</strong></div>)}</div>
+                    <div className="admin-inline-metrics"><span>Estimated AI cost: <strong>{money(data.subscriptionRevenue?.estimated_ai_cost_minor,"NGN")}</strong></span><span>Active subscriptions: <strong>{data.subscriptionRevenue?.active_subscriptions ?? 0}</strong></span></div>
+                  </Panel>
+                  <Panel><div className="admin-panel-heading"><div><h3>Customer subscriptions</h3><p>Search is limited to the latest 200 records returned by the API.</p></div></div>
+                    <TableShell><thead><tr><th>Customer</th><th>Plan</th><th>Audience</th><th>Billing</th><th>Amount</th><th>Period end</th><th>Status</th><th>Action</th></tr></thead><tbody>
+                      {data.subscriptions.map((sub) => <tr key={sub.id}><td><strong>{sub.user_name}</strong><small>{sub.user_email} · #{sub.user_id}</small></td><td>{sub.plan_name}</td><td>{sub.audience}</td><td>{sub.billing_period}</td><td>{money(sub.price_minor,sub.currency)}</td><td>{dateLabel(sub.current_period_end)}</td><td><StatusPill value={sub.status}/></td><td>{["active","suspended"].includes(sub.status) ? <button className="admin-button admin-button--secondary" onClick={() => perform(`subscription-${sub.id}`,() => request({method:"patch",url:endpoints.adminSubscriptions.subscriptionStatus(sub.id),data:{status:sub.status === "active" ? "suspended" : "active"}}),`Subscription ${sub.status === "active" ? "suspended" : "resumed"}.`)}>{sub.status === "active" ? "Suspend" : "Resume"}</button> : "—"}</td></tr>)}
+                    </tbody></TableShell>
+                  </Panel>
+                  <Panel className="admin-form-panel"><div className="admin-panel-heading"><div><h3>Adjust AI credits</h3><p>Every adjustment requires a reason and is written to the credit ledger and admin audit log.</p></div></div>
+                    <form className="admin-form-grid" onSubmit={adjustCredits}>
+                      <label>User ID<input type="number" min="1" value={creditDraft.user_id} onChange={(e) => setCreditDraft({...creditDraft,user_id:e.target.value})} required/></label>
+                      <label>Audience<select value={creditDraft.audience} onChange={(e) => setCreditDraft({...creditDraft,audience:e.target.value})}><option value="attendee">Attendee</option><option value="organiser">Organiser</option></select></label>
+                      <label>Credit change (+ or −)<input type="number" min="-100000" max="100000" value={creditDraft.delta} onChange={(e) => setCreditDraft({...creditDraft,delta:e.target.value})} required/></label>
+                      <label>Reason<input value={creditDraft.reason} onChange={(e) => setCreditDraft({...creditDraft,reason:e.target.value})} minLength="3" maxLength="200" required/></label>
+                      <div className="admin-form-actions"><button className="admin-button admin-button--primary" type="submit" disabled={Boolean(busyKey)}>Apply adjustment</button></div>
+                    </form>
+                  </Panel>
+                </>
+              )}
+
+              {section === "content" && (
+                <>
+                  <SectionHeader eyebrow="CONTENT QUALITY" title="Content & external listings" description="Check curated event sources, artwork credits and verification labels. External listings do not issue GateTix tickets."/>
+                  <div className="admin-toolbar"><span className="admin-result-count">{externalEvents.length} external listings · {unverifiedEvents.length} need verification</span><button className="admin-button admin-button--secondary" onClick={() => {setSection("events");setStatusFilter("all");}}>Open full event list</button></div>
+                  <Panel>{externalEvents.length ? <TableShell><thead><tr><th>Listing</th><th>Source</th><th>Artwork</th><th>Verification</th><th>Last checked</th><th>Manage</th></tr></thead><tbody>
+                    {externalEvents.map((event) => <tr key={event.id}><td><strong>{event.title}</strong><small>{dateLabel(event.starts_at)} · {event.city}</small></td><td>{event.source_url || event.external_url ? <a className="admin-link-button" href={event.source_url || event.external_url} target="_blank" rel="noreferrer">{event.source_name || "Open source"} <ExternalLink size={12}/></a> : "No source link"}</td><td>{event.flyer_is_official ? "Official artwork" : event.flyer_credit || "Uncredited"}</td><td><StatusPill value={event.verification_status}/></td><td>{dateLabel(event.last_verified_at)}</td><td><button className="admin-button admin-button--secondary" onClick={() => openArtwork(event)}>Edit artwork</button></td></tr>)}
+                  </tbody></TableShell> : <TableEmpty title="No external listings"/>}</Panel>
+                </>
+              )}
+
+              {section === "activity" && (
+                <>
+                  <SectionHeader eyebrow="GOVERNANCE" title="Administrative audit activity" description="A record of administrator decisions and platform-management actions. Treat this history as operational evidence, not as a security-event feed."/>
+                  <Panel>{data.activity.length ? <div className="admin-timeline">{data.activity.map((item) => <article className="admin-timeline-item" key={item.id}><span className="admin-timeline-dot"><Activity size={14}/></span><div><div className="admin-timeline-head"><strong>{item.action}</strong><small>{dateTimeLabel(item.created_at)}</small></div><p>{item.target_type}{item.target_id ? ` #${item.target_id}` : ""} · Administrator #{item.actor_id}</p>{item.details && Object.keys(item.details).length > 0 && <pre>{JSON.stringify(item.details,null,2)}</pre>}</div></article>)}</div> : <TableEmpty title="No admin activity recorded"/>}</Panel>
+                </>
+              )}
+            </>
           )}
         </div>
-      )}
+      </main>
 
-      {tab === "orders" && (
-        <div className="panel">
-          {adminOrders.length === 0 ? <EmptyState title="No orders" /> : (
-            <table className="data-table">
-              <thead><tr><th>Order</th><th>Attendee</th><th>Total</th><th>Status</th></tr></thead>
-              <tbody>
-                {adminOrders.map((o) => (
-                  <tr key={o.id}>
-                    <td>#{o.id}</td>
-                    <td>{o.attendee_name || o.attendee_id}</td>
-                    <td>{formatMoney(o.total_minor, o.currency)}</td>
-                    <td><span className={`badge badge-${o.status}`}>{o.status}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      )}
-
-      {tab === "refunds" && (
-        <div className="panel">
-          {refunds.length === 0 ? <EmptyState title="No refunds" /> : (
-            <table className="data-table">
-              <thead><tr><th>ID</th><th>Order</th><th>Status</th><th></th></tr></thead>
-              <tbody>
-                {refunds.map((r) => (
-                  <tr key={r.id}>
-                    <td>#{r.id}</td>
-                    <td>#{r.order_id}</td>
-                    <td><span className={`badge badge-${r.status}`}>{r.status}</span></td>
-                    <td>
-                      {r.status === "pending" && (
-                        <>
-                          <button className="text-link" onClick={() => decideRefund(r.id, "approved")}>Approve</button>
-                          <button className="text-link" style={{ marginLeft: 12 }} onClick={() => decideRefund(r.id, "rejected")}>Reject</button>
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      )}
-
-      {tab === "activity" && (
-        <div className="panel">
-          {activity.length === 0 ? <EmptyState title="No activity" /> : (
-            <ul className="activity-list">
-              {activity.map((a, idx) => (
-                <li key={a.id ?? idx} className="activity-item">
-                  <strong>{a.action || a.event_type || "event"}</strong>
-                  <span className="muted">
-                    {a.target_type ? `${a.target_type} #${a.target_id}` : ""}
-                    {a.details && Object.keys(a.details).length > 0
-                      ? ` · ${Object.entries(a.details).map(([key, value]) => `${key}: ${value}`).join(", ")}`
-                      : ""}
-                  </span>
-                  <small className="muted">{a.created_at ? new Date(a.created_at).toLocaleString() : ""}</small>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
-    </section>
+      {artworkEvent && <div className="admin-modal-backdrop" role="presentation" onMouseDown={(event) => {if(event.target === event.currentTarget)setArtworkEvent(null);}}>
+        <section className="admin-modal" role="dialog" aria-modal="true" aria-labelledby="artwork-title">
+          <div className="admin-modal-heading"><div><span className="admin-eyebrow">CONTENT REVIEW</span><h2 id="artwork-title">Manage event artwork</h2><p>{artworkEvent.title}</p></div><button className="admin-icon-button" onClick={() => setArtworkEvent(null)} aria-label="Close"><X size={18}/></button></div>
+          <form className="admin-form-grid" onSubmit={saveArtwork}>
+            <label className="admin-form-full">Artwork credit<input value={artworkDraft.poster_credit || ""} onChange={(e) => setArtworkDraft({...artworkDraft,poster_credit:e.target.value})} maxLength="255" placeholder="Photographer, organiser or source"/></label>
+            <label>Verification status<select value={artworkDraft.verification_status || "needs_verification"} onChange={(e) => setArtworkDraft({...artworkDraft,verification_status:e.target.value})}><option value="needs_verification">Needs verification</option><option value="verified">Verified</option><option value="checked">Checked</option><option value="unverified">Unverified</option></select></label>
+            <label className="admin-check-label"><input type="checkbox" checked={Boolean(artworkDraft.flyer_is_official)} onChange={(e) => setArtworkDraft({...artworkDraft,flyer_is_official:e.target.checked})}/> This is the official flyer or photo</label>
+            <label className="admin-form-full">Replace artwork (optional)<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => setArtworkFile(e.target.files?.[0] || null)}/><small>Images are validated and stored by the backend media service. Maximum upload size is controlled by the server.</small></label>
+            <div className="admin-form-actions"><button type="button" className="admin-button admin-button--secondary" onClick={() => setArtworkEvent(null)}>Cancel</button><button className="admin-button admin-button--primary" type="submit" disabled={Boolean(busyKey)}>Save artwork details</button></div>
+          </form>
+        </section>
+      </div>}
+    </div>
   );
 }
