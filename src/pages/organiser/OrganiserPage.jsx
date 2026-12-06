@@ -69,7 +69,7 @@ export default function OrganiserPage() {
     () => (selectedEventId ? eventService.orders(selectedEventId, { page: 1, size: 100 }) : Promise.resolve(null)),
     [selectedEventId],
   );
-  const { data: ordersData, reload: reloadOrders } = useAsync(ordersLoader, [selectedEventId]);
+  const { data: ordersData } = useAsync(ordersLoader, [selectedEventId]);
   const orders = ordersData?.items || [];
 
   const reportLoader = useCallback(
