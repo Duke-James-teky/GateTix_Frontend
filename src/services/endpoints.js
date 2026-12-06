@@ -106,6 +106,12 @@ export const endpoints = {
     stats: "/admin/stats",
     analytics: "/admin/analytics",
     insights: "/admin/insights",
+    communities: "/admin/communities",
+    communityVisibility: (communityId) => `/admin/communities/${communityId}/visibility`,
+    checkinDevices: "/admin/checkin-devices",
+    updateCheckinDevice: (deviceId) => `/admin/checkin-devices/${deviceId}`,
+    sessions: "/admin/sessions",
+    revokeUserSessions: (userId) => `/admin/users/${userId}/revoke-sessions`,
   },
   adminSubscriptions: {
     plans: "/admin/subscriptions/plans",

@@ -27,14 +27,18 @@ const NAV_ITEMS = [
   { id: "refunds", label: "Refunds", icon: Wallet },
   { id: "promoters", label: "Promoters", icon: Megaphone },
   { id: "subscriptions", label: "Subscriptions & AI", icon: Sparkles },
+  { id: "communities", label: "Communities", icon: Users },
+  { id: "checkin", label: "Check-in devices", icon: Ticket },
   { id: "content", label: "Content & listings", icon: ImageIcon },
-  { id: "activity", label: "Audit activity", icon: ShieldCheck },
+  { id: "security", label: "Security & sessions", icon: ShieldCheck },
+  { id: "activity", label: "Audit activity", icon: Activity },
 ];
 
 const EMPTY = {
   stats: null, insights: null, analytics: null, organisers: [], events: [],
   users: [], orders: [], refunds: [], promoters: [], subscriptions: [],
-  plans: [], subscriptionRevenue: null, activity: [],
+  plans: [], subscriptionRevenue: null, activity: [], communities: [],
+  devices: [], sessions: [],
 };
 
 const unwrap = (value) => value?.items || value || [];
@@ -158,6 +162,9 @@ export default function AdminPage() {
       ["subscriptions", () => request({ method: "get", url: endpoints.adminSubscriptions.subscriptions, params: { limit: 200 } })],
       ["plans", () => request({ method: "get", url: endpoints.adminSubscriptions.plans })],
       ["subscriptionRevenue", () => request({ method: "get", url: endpoints.adminSubscriptions.revenue })],
+      ["communities", () => request({ method: "get", url: endpoints.admin.communities, params: { page: 1, size: 100 } })],
+      ["devices", () => request({ method: "get", url: endpoints.admin.checkinDevices, params: { page: 1, size: 100 } })],
+      ["sessions", () => request({ method: "get", url: endpoints.admin.sessions, params: { page: 1, size: 100 } })],
       ["activity", () => request({ method: "get", url: endpoints.admin.activity, params: { limit: 100 } })],
     ];
     const settled = await Promise.allSettled(jobs.map(([, run]) => run()));
@@ -184,6 +191,9 @@ export default function AdminPage() {
 
   const counts = data.insights?.totals || {};
   const pendingOrganisers = data.organisers.filter((item) => item.status === "pending").length;
+  const activeSessions = data.sessions.length;
+  const visibleCommunities = data.communities.filter((item) => item.is_public).length;
+  const activeCheckinDevices = data.devices.filter((item) => item.is_active).length;
   const pendingRefunds = data.refunds.filter((item) => item.status === "pending").length;
   const pendingPromoters = data.promoters.filter((item) => item.status === "pending").length;
   const externalEvents = data.events.filter((item) => item.is_external);
@@ -297,6 +307,21 @@ export default function AdminPage() {
     `promoter-${application.id}`,
     () => request({ method: "patch", url: `${endpoints.promoters.applications}/${application.id}`, data: { status } }),
     `Promoter application ${status}.`,
+  );
+  const setCommunityPublic = (community, is_public) => perform(
+    `community-${community.id}`,
+    () => request({ method: "patch", url: endpoints.admin.communityVisibility(community.id), data: { is_public } }),
+    is_public ? "Community restored to public discovery." : "Community hidden from public discovery.",
+  );
+  const setDeviceActive = (device, is_active) => perform(
+    `device-${device.id}`,
+    () => request({ method: "patch", url: endpoints.admin.updateCheckinDevice(device.id), data: { is_active } }),
+    is_active ? "Check-in device reactivated." : "Check-in device revoked.",
+  );
+  const revokeSessions = (target) => perform(
+    `sessions-${target.id}`,
+    () => request({ method: "post", url: endpoints.admin.revokeUserSessions(target.id) }),
+    "All active sessions for this account have been revoked.",
   );
 
   function openArtwork(event) {
@@ -649,7 +674,7 @@ export default function AdminPage() {
                   <SectionHeader eyebrow="ACCOUNT MANAGEMENT" title="Users & attendees" description="Search accounts, review roles and control attendee or organiser access. Administrator accounts have separate safeguards."/>
                   <div className="admin-toolbar"><SearchField value={query} onChange={setQuery} placeholder="Search name, email or role…"/><select className="admin-select" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">All accounts</option><option value="active">Active</option><option value="inactive">Deactivated</option></select><span className="admin-result-count">{filteredUsers.length} records loaded</span></div>
                   <Panel>{filteredUsers.length ? <TableShell><thead><tr><th>User</th><th>Role</th><th>Email verified</th><th>Account</th><th>Access control</th></tr></thead><tbody>
-                    {filteredUsers.map((target) => <tr key={target.id}><td><strong>{target.name}</strong><small>{target.email} · #{target.id}</small></td><td><StatusPill value={target.role}/></td><td>{target.is_email_verified ? "Verified" : "Unverified"}</td><td><StatusPill value={target.is_active ? "active" : "inactive"}/></td><td>{target.role === "admin" ? <span className="admin-muted-note">Protected administrator</span> : <button className={`admin-button ${target.is_active ? "admin-button--danger" : "admin-button--success"}`} onClick={() => updateUser(target,!target.is_active)} disabled={busyKey === `user-${target.id}`}>{target.is_active ? "Deactivate" : "Reactivate"}</button>}</td></tr>)}
+                    {filteredUsers.map((target) => <tr key={target.id}><td><strong>{target.name}</strong><small>{target.email} · #{target.id}</small></td><td><StatusPill value={target.role}/></td><td>{target.is_email_verified ? "Verified" : "Unverified"}</td><td><StatusPill value={target.is_active ? "active" : "inactive"}/></td><td><div className="admin-row-actions">{target.role === "admin" ? <span className="admin-muted-note">Protected administrator</span> : <button className={`admin-button ${target.is_active ? "admin-button--danger" : "admin-button--success"}`} onClick={() => updateUser(target,!target.is_active)} disabled={busyKey === `user-${target.id}`}>{target.is_active ? "Deactivate" : "Reactivate"}</button>}<button className="admin-button admin-button--secondary" onClick={() => revokeSessions(target)} disabled={busyKey === `sessions-${target.id}`}>Sign out devices</button></div></td></tr>)}
                   </tbody></TableShell> : <TableEmpty title="No users match"/>}</Panel>
                 </>
               )}
@@ -762,6 +787,64 @@ export default function AdminPage() {
                   <Panel>{externalEvents.length ? <TableShell><thead><tr><th>Listing</th><th>Source</th><th>Artwork</th><th>Verification</th><th>Last checked</th><th>Manage</th></tr></thead><tbody>
                     {externalEvents.map((event) => <tr key={event.id}><td><strong>{event.title}</strong><small>{dateLabel(event.starts_at)} · {event.city}</small></td><td>{event.source_url || event.external_url ? <a className="admin-link-button" href={event.source_url || event.external_url} target="_blank" rel="noreferrer">{event.source_name || "Open source"} <ExternalLink size={12}/></a> : "No source link"}</td><td>{event.flyer_is_official ? "Official artwork" : event.flyer_credit || "Uncredited"}</td><td><StatusPill value={event.verification_status}/></td><td>{dateLabel(event.last_verified_at)}</td><td><button className="admin-button admin-button--secondary" onClick={() => openArtwork(event)}>Edit artwork</button></td></tr>)}
                   </tbody></TableShell> : <TableEmpty title="No external listings"/>}</Panel>
+                </>
+              )}
+
+              {section === "communities" && (
+                <>
+                  <SectionHeader eyebrow="COMMUNITY GOVERNANCE" title="Communities & event series" description="Review community visibility, ownership and active memberships. Hiding a community preserves its members and content." />
+                  <div className="admin-toolbar">
+                    <SearchField value={query} onChange={setQuery} placeholder="Search community title or owner…" />
+                    <select className="admin-select" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+                      <option value="all">All visibility</option><option value="public">Public</option><option value="hidden">Hidden</option>
+                    </select>
+                    <span className="admin-result-count">{visibleCommunities} public · {data.communities.length - visibleCommunities} hidden</span>
+                  </div>
+                  <Panel>{data.communities.filter((item) => {
+                    const term = query.trim().toLowerCase();
+                    const matches = !term || [item.title,item.organiser_name,item.description].filter(Boolean).join(" ").toLowerCase().includes(term);
+                    const visibility = statusFilter === "all" || (statusFilter === "public" ? item.is_public : !item.is_public);
+                    return matches && visibility;
+                  }).length ? <TableShell><thead><tr><th>Community</th><th>Owner</th><th>Members</th><th>Created</th><th>Visibility</th><th>Moderation</th></tr></thead><tbody>
+                    {data.communities.filter((item) => {
+                      const term = query.trim().toLowerCase();
+                      const matches = !term || [item.title,item.organiser_name,item.description].filter(Boolean).join(" ").toLowerCase().includes(term);
+                      const visibility = statusFilter === "all" || (statusFilter === "public" ? item.is_public : !item.is_public);
+                      return matches && visibility;
+                    }).map((item) => <tr key={item.id}><td><strong>{item.title}</strong><small>Community #{item.id}</small></td><td>{item.organiser_name}<small>Account #{item.organiser_id}</small></td><td>{item.member_count}</td><td>{dateLabel(item.created_at)}</td><td><StatusPill value={item.is_public ? "public" : "hidden"}/></td><td><button className={`admin-button ${item.is_public ? "admin-button--danger" : "admin-button--success"}`} onClick={() => setCommunityPublic(item,!item.is_public)}>{item.is_public ? "Hide community" : "Restore visibility"}</button></td></tr>)}
+                  </tbody></TableShell> : <TableEmpty title="No communities match"/>}</Panel>
+                </>
+              )}
+
+              {section === "checkin" && (
+                <>
+                  <SectionHeader eyebrow="VENUE OPERATIONS" title="Check-in devices" description="Monitor registered event gate devices. Revoking a device blocks future syncs; previously synced scan records are preserved." />
+                  <div className="admin-toolbar">
+                    <select className="admin-select" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
+                      <option value="all">All devices</option><option value="active">Active</option><option value="revoked">Revoked</option>
+                    </select>
+                    <span className="admin-result-count">{activeCheckinDevices} active · {data.devices.length - activeCheckinDevices} revoked</span>
+                  </div>
+                  <Panel>{data.devices.filter((device) => statusFilter === "all" || (statusFilter === "active" ? device.is_active : !device.is_active)).length ? <TableShell><thead><tr><th>Device</th><th>Event</th><th>Registered user</th><th>Registered</th><th>Last sync</th><th>Status</th><th>Action</th></tr></thead><tbody>
+                    {data.devices.filter((device) => statusFilter === "all" || (statusFilter === "active" ? device.is_active : !device.is_active)).map((device) => <tr key={device.id}><td><strong>{device.label}</strong><small>Device #{device.id}</small></td><td>Event #{device.event_id}</td><td>User #{device.user_id}</td><td>{dateTimeLabel(device.created_at)}</td><td>{dateTimeLabel(device.last_synced_at)}</td><td><StatusPill value={device.is_active ? "active" : "revoked"}/></td><td><button className={`admin-button ${device.is_active ? "admin-button--danger" : "admin-button--success"}`} onClick={() => setDeviceActive(device,!device.is_active)}>{device.is_active ? "Revoke device" : "Reactivate"}</button></td></tr>)}
+                  </tbody></TableShell> : <TableEmpty title="No check-in devices match"/>}</Panel>
+                </>
+              )}
+
+              {section === "security" && (
+                <>
+                  <SectionHeader eyebrow="ACCOUNT SECURITY" title="Active sessions" description="Review active login sessions and end all sessions belonging to a user. Refresh-token values and hashes are never exposed." />
+                  <div className="admin-stats-grid admin-stats-grid--three">
+                    <StatCard label="Active sessions" value={activeSessions} note="Unrevoked and unexpired sessions" icon={ShieldCheck} tone="green"/>
+                    <StatCard label="Registered users" value={data.users.length} note="Latest account page loaded" icon={Users} tone="blue"/>
+                    <StatCard label="Active gate devices" value={activeCheckinDevices} note="Check-in devices currently trusted" icon={Ticket} tone="purple"/>
+                  </div>
+                  <Panel>{data.sessions.length ? <TableShell><thead><tr><th>Session</th><th>User account</th><th>Session type</th><th>Created</th><th>Last used</th><th>Expires</th><th>Action</th></tr></thead><tbody>
+                    {data.sessions.map((session) => {
+                      const target = data.users.find((item) => item.id === session.user_id);
+                      return <tr key={session.id}><td>#{session.id}</td><td><strong>{target?.name || `User #${session.user_id}`}</strong><small>{target?.email || "User details not on this page"}</small></td><td>{session.remember_me ? "Remember me · 90 days" : "Standard · 7 days"}</td><td>{dateTimeLabel(session.created_at)}</td><td>{dateTimeLabel(session.last_used_at)}</td><td>{dateTimeLabel(session.expires_at)}</td><td><button className="admin-button admin-button--danger" onClick={() => target && revokeSessions(target)} disabled={!target || busyKey === `sessions-${session.user_id}`}>Sign out user</button></td></tr>;
+                    })}
+                  </tbody></TableShell> : <TableEmpty title="No active sessions" description="No unrevoked, unexpired sessions were returned by the API."/>}</Panel>
                 </>
               )}
 
