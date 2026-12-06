@@ -195,16 +195,27 @@ export function initials(name = "") {
 }
 
 export const EVENT_CATEGORIES = [
-  { value: "music", label: "Music", icon: "Music2" },
-  { value: "nightlife", label: "Nightlife", icon: "Sparkles" },
-  { value: "business", label: "Business", icon: "Briefcase" },
-  { value: "technology", label: "Technology", icon: "Cpu" },
-  { value: "arts", label: "Arts & Culture", icon: "Palette" },
-  { value: "sports", label: "Sports", icon: "Trophy" },
-  { value: "food", label: "Food & Drink", icon: "Coffee" },
-  { value: "community", label: "Community", icon: "HeartHandshake" },
-  { value: "education", label: "Education", icon: "GraduationCap" },
+  { value: "concerts", label: "Concerts and Music Events", icon: "Music2" },
+  { value: "festivals", label: "Festivals and Carnivals", icon: "Sparkles" },
+  { value: "conferences", label: "Conferences and Summits", icon: "Presentation" },
+  { value: "workshops", label: "Workshops and Training", icon: "BookOpen" },
+  { value: "seminars", label: "Seminars and Educational Programmes", icon: "GraduationCap" },
+  { value: "parties", label: "Parties and Social Gatherings", icon: "PartyPopper" },
+  { value: "sports", label: "Sports and Competitions", icon: "Trophy" },
+  { value: "religious", label: "Religious Programmes", icon: "Church" },
+  { value: "networking", label: "Networking and Business Events", icon: "BriefcaseBusiness" },
+  { value: "exhibitions", label: "Exhibitions and Trade Fairs", icon: "Palette" },
+  { value: "community", label: "Community and Charity Events", icon: "HeartHandshake" },
+  { value: "culture", label: "Entertainment and Cultural Events", icon: "Drama" },
+  { value: "campus", label: "School and Campus Events", icon: "GraduationCap" },
   { value: "other", label: "Other", icon: "CalendarDays" },
+  { value: "music", label: "Music (legacy)", icon: "Music2" },
+  { value: "nightlife", label: "Nightlife (legacy)", icon: "Sparkles" },
+  { value: "business", label: "Business (legacy)", icon: "Briefcase" },
+  { value: "technology", label: "Technology (legacy)", icon: "Cpu" },
+  { value: "arts", label: "Arts and Culture (legacy)", icon: "Palette" },
+  { value: "food", label: "Food and Drink (legacy)", icon: "Coffee" },
+  { value: "education", label: "Education (legacy)", icon: "GraduationCap" },
 ];
 
 export function categoryLabel(value) {

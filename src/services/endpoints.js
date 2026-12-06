@@ -154,6 +154,7 @@ export const endpoints = {
   },
   promoters: {
     status: "/promoters/me",
+    approved: "/promoters/approved",
     apply: "/promoters/applications",
     applications: "/promoters/applications",
     decide: (applicationId) => `/promoters/applications/${applicationId}`,

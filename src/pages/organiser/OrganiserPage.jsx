@@ -11,17 +11,21 @@ import {
   MapPin,
   Users,
   BarChart3,
+  Download,
+  UserPlus,
+  RefreshCw,
 } from "lucide-react";
 import usePageTitle from "../../hooks/usePageTitle";
 import useAsync from "../../hooks/useAsync";
-import { eventService, tierService, organiserService } from "../../services/gateTix";
+import { eventService, tierService, organiserService, insightService, request } from "../../services/gateTix";
+import { endpoints } from "../../services/endpoints";
 import { readErrorMessage } from "../../services/api";
 import { useAuth } from "../../context/useAuth";
 import PageHeading from "../../components/common/PageHeading";
 import EmptyState from "../../components/common/EmptyState";
 import Alert from "../../components/common/Alert";
 import { TextInput, TextareaInput, SelectInput } from "../../components/common/Field";
-import { formatEventDate, formatMoney, EVENT_CATEGORIES } from "../../utils/format";
+import { formatEventDate, formatMoney, EVENT_CATEGORIES, formatMajorToMinor } from "../../utils/format";
 import { eventImage } from "../../utils/eventMedia";
 import PosterUploader from "../../components/common/PosterUploader";
 
@@ -43,6 +47,18 @@ export default function OrganiserPage() {
   const draftCount = events.filter((item) => item.status === "draft").length;
 
 
+  const insightsLoader = useCallback(() => insightService.organiser(), []);
+  const { data: insights, loading: insightsLoading, reload: reloadInsights } = useAsync(insightsLoader, []);
+
+  const approvedPromotersLoader = useCallback(
+    () => request({ method: "get", url: endpoints.promoters.approved }),
+    [],
+  );
+  const { data: approvedPromotersData } = useAsync(approvedPromotersLoader, []);
+  const approvedPromoters = Array.isArray(approvedPromotersData) ? approvedPromotersData : [];
+
+
+
   const manageLoader = useCallback(
     () => (selectedEventId ? eventService.manage(selectedEventId) : Promise.resolve(null)),
     [selectedEventId],
@@ -50,11 +66,34 @@ export default function OrganiserPage() {
   const { data: managedEvent, reload: reloadManaged } = useAsync(manageLoader, [selectedEventId]);
 
   const ordersLoader = useCallback(
-    () => (selectedEventId ? eventService.orders(selectedEventId, { page: 1, size: 50 }) : Promise.resolve(null)),
+    () => (selectedEventId ? eventService.orders(selectedEventId, { page: 1, size: 100 }) : Promise.resolve(null)),
     [selectedEventId],
   );
-  const { data: ordersData } = useAsync(ordersLoader, [selectedEventId]);
+  const { data: ordersData, reload: reloadOrders } = useAsync(ordersLoader, [selectedEventId]);
   const orders = ordersData?.items || [];
+
+  const reportLoader = useCallback(
+    () => selectedEventId ? eventService.report(selectedEventId) : Promise.resolve(null),
+    [selectedEventId],
+  );
+  const { data: eventReport, loading: reportLoading, reload: reloadReport } = useAsync(reportLoader, [selectedEventId]);
+
+  const promoterLinksLoader = useCallback(
+    () => selectedEventId
+      ? request({ method: "get", url: endpoints.promoters.eventLinks(selectedEventId) })
+      : Promise.resolve([]),
+    [selectedEventId],
+  );
+  const { data: promoterLinksData, reload: reloadPromoterLinks } = useAsync(promoterLinksLoader, [selectedEventId]);
+  const promoterLinks = Array.isArray(promoterLinksData) ? promoterLinksData : [];
+
+  const promoterPerformanceLoader = useCallback(
+    () => selectedEventId
+      ? request({ method: "get", url: endpoints.promoters.eventPerformance(selectedEventId) })
+      : Promise.resolve(null),
+    [selectedEventId],
+  );
+  const { data: promoterPerformance, reload: reloadPromoterPerformance } = useAsync(promoterPerformanceLoader, [selectedEventId]);
 
   // Create event form state
   const [createForm, setCreateForm] = useState({
@@ -71,6 +110,13 @@ export default function OrganiserPage() {
     visibility: "public",
   });
   const [creating, setCreating] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [promoterDraft, setPromoterDraft] = useState({
+    promoter_id: "",
+    commission_percent: "5",
+    code: "",
+  });
+  const [creatingPromoterLink, setCreatingPromoterLink] = useState(false);
 
   async function handleCreate(event) {
     event.preventDefault();
@@ -103,6 +149,7 @@ export default function OrganiserPage() {
       setSuccess("Event published.");
       reloadEvents();
       reloadManaged();
+      reloadInsights();
     } catch (err) {
       setError(readErrorMessage(err));
     }
@@ -154,19 +201,116 @@ export default function OrganiserPage() {
     try {
       await tierService.create(selectedEventId, {
         ...tierForm,
-        price_minor: Number(tierForm.price_minor),
+        price_minor: formatMajorToMinor(tierForm.price_major, managedEvent.currency),
         quantity: Number(tierForm.quantity),
         max_per_order: Number(tierForm.max_per_order),
         sales_start: new Date(tierForm.sales_start).toISOString(),
         sales_end: new Date(tierForm.sales_end).toISOString(),
       });
       setSuccess("Tier added.");
-      setTierForm({ name: "", price_minor: 0, quantity: 10, sales_start: "", sales_end: "", max_per_order: 5, is_active: true });
+      setTierForm({ name: "", price_major: "0", quantity: 10, sales_start: "", sales_end: "", max_per_order: 5, is_active: true });
       reloadManaged();
     } catch (err) {
       setError(readErrorMessage(err));
     } finally {
       setCreatingTier(false);
+    }
+  }
+
+  async function handleCreatePromoterLink(event) {
+    event.preventDefault();
+    if (!selectedEventId) return;
+    setError("");
+    setSuccess("");
+    setCreatingPromoterLink(true);
+    try {
+      const commissionPercent = Number(promoterDraft.commission_percent);
+      if (!Number.isFinite(commissionPercent) || commissionPercent < 0 || commissionPercent > 100) {
+        throw new Error("Commission must be between 0 and 100 percent.");
+      }
+      await request({
+        method: "post",
+        url: endpoints.promoters.eventLinks(selectedEventId),
+        data: {
+          promoter_id: Number(promoterDraft.promoter_id),
+          commission_bps: Math.round(commissionPercent * 100),
+          ...(promoterDraft.code.trim() ? { code: promoterDraft.code.trim() } : {}),
+        },
+      });
+      setPromoterDraft({ promoter_id: "", commission_percent: "5", code: "" });
+      setSuccess("Promoter referral link created.");
+      await Promise.all([reloadPromoterLinks(), reloadPromoterPerformance()]);
+    } catch (err) {
+      setError(readErrorMessage(err));
+    } finally {
+      setCreatingPromoterLink(false);
+    }
+  }
+
+  async function handleTogglePromoterLink(link) {
+    setError("");
+    setSuccess("");
+    try {
+      await request({
+        method: "patch",
+        url: link.is_active ? endpoints.promoters.deactivate(link.id) : endpoints.promoters.activate(link.id),
+      });
+      setSuccess(link.is_active ? "Promoter link deactivated." : "Promoter link reactivated.");
+      await Promise.all([reloadPromoterLinks(), reloadPromoterPerformance()]);
+    } catch (err) {
+      setError(readErrorMessage(err));
+    }
+  }
+
+  async function handleExportOrders() {
+    if (!selectedEventId) return;
+    setExporting(true);
+    setError("");
+    try {
+      const pageSize = 100;
+      const firstPage = await eventService.orders(selectedEventId, { page: 1, size: pageSize });
+      const allOrders = [...(firstPage.items || [])];
+      const totalPages = Math.ceil(Number(firstPage.total || allOrders.length) / pageSize);
+      for (let page = 2; page <= totalPages; page += 1) {
+        const nextPage = await eventService.orders(selectedEventId, { page, size: pageSize });
+        allOrders.push(...(nextPage.items || []));
+      }
+
+      const columns = [
+        "Order ID", "Event", "Attendee name", "Attendee email", "Ticket type",
+        "Quantity", "Amount (minor units)", "Currency", "Order status",
+        "Ticket codes", "Ticket statuses", "Checked in at",
+      ];
+      const quote = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+      const rows = allOrders.map((order) => [
+        order.id,
+        managedEvent?.title || "",
+        order.attendee_name,
+        order.attendee_email,
+        order.tier_name,
+        order.quantity,
+        order.total_minor,
+        order.currency,
+        order.status,
+        (order.tickets || []).map((ticket) => ticket.code).join("; "),
+        (order.tickets || []).map((ticket) => ticket.status).join("; "),
+        (order.tickets || []).map((ticket) => ticket.checked_in_at || "").join("; "),
+      ]);
+      const csv = [columns, ...rows].map((row) => row.map(quote).join(",")).join("\r\n");
+      const file = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = window.URL.createObjectURL(file);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `gatetix-event-${selectedEventId}-attendees.csv`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.URL.revokeObjectURL(url);
+      setSuccess(`Exported ${allOrders.length} event orders and registrations.`);
+    } catch (err) {
+      setError(readErrorMessage(err));
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -247,6 +391,7 @@ export default function OrganiserPage() {
         <button type="button" className={`tab ${tab === "events" ? "is-active" : ""}`} onClick={() => setTab("events")}>My events</button>
         <button type="button" className={`tab ${tab === "create" ? "is-active" : ""}`} onClick={() => setTab("create")}>Create event</button>
         <button type="button" className={`tab ${tab === "manage" ? "is-active" : ""}`} onClick={() => setTab("manage")} disabled={!selectedEventId}>Manage</button>
+        <button type="button" className={`tab ${tab === "analytics" ? "is-active" : ""}`} onClick={() => setTab("analytics")}>Analytics</button>
       </div>
 
       {tab === "events" && (
@@ -331,6 +476,57 @@ export default function OrganiserPage() {
         </form>
       )}
 
+      {tab === "analytics" && (
+        <section className="organiser-analytics">
+          {insightsLoading ? <p className="muted">Loading organiser analytics…</p> : (
+            <>
+              <div className="studio-stats">
+                <article className="studio-stat"><span className="studio-stat-icon"><BarChart3 size={19}/></span><div><strong>{insights?.totals?.tickets_sold ?? 0}</strong><span>Paid tickets sold</span></div></article>
+                <article className="studio-stat"><span className="studio-stat-icon is-green"><Users size={19}/></span><div><strong>{insights?.totals?.tickets_checked_in ?? 0}</strong><span>Tickets checked in</span></div></article>
+                <article className="studio-stat"><span className="studio-stat-icon is-amber"><Ticket size={19}/></span><div><strong>{insights?.totals?.reserved_tickets ?? 0}</strong><span>Tickets reserved</span></div></article>
+                <article className="studio-stat"><span className="studio-stat-icon"><CalendarDays size={19}/></span><div><strong>{insights?.totals?.refunded_orders ?? 0}</strong><span>Refunded orders</span></div></article>
+              </div>
+              <div className="manage-grid">
+                <div className="panel">
+                  <h3>Revenue by currency</h3>
+                  {(insights?.totals?.revenue_by_currency || []).length === 0
+                    ? <p className="muted">No verified paid revenue yet.</p>
+                    : <div className="notification-list">{insights.totals.revenue_by_currency.map((item) => (
+                      <article className="notification-item" key={item.currency}>
+                        <span>{item.currency}</span><strong>{formatMoney(item.amount_minor, item.currency)}</strong>
+                      </article>
+                    ))}</div>}
+                  <p className="muted">Currencies are kept separate. Only verified paid orders are counted as revenue.</p>
+                </div>
+                <div className="panel">
+                  <h3>Promoter performance</h3>
+                  <p className="muted">{insights?.referrals?.attributed_orders ?? 0} attributed orders · {insights?.referrals?.active_links ?? 0} active links</p>
+                  {(insights?.referrals?.commission_by_currency || []).map((item) => (
+                    <p key={item.currency}><strong>{formatMoney(item.amount_minor, item.currency)}</strong> <span className="muted">commission recorded · {item.currency}</span></p>
+                  ))}
+                  <p className="muted">Commission figures may include pending promoter ledger entries; they are not organiser payout totals.</p>
+                </div>
+              </div>
+              <div className="panel">
+                <h3>Event performance</h3>
+                {(insights?.by_event || []).length === 0 ? <p className="muted">Create an event to start seeing performance.</p> : (
+                  <div className="table-wrap"><table className="data-table">
+                    <thead><tr><th>Event</th><th>Status</th><th>Paid tickets</th><th>Checked in</th><th>Paid orders</th><th>Refunded orders</th><th>Revenue</th><th>Manage</th></tr></thead>
+                    <tbody>{insights.by_event.map((item) => (
+                      <tr key={item.event_id}>
+                        <td>{item.title}</td><td>{item.status}</td><td>{item.tickets_sold}</td><td>{item.tickets_checked_in}</td><td>{item.paid_orders}</td><td>{item.refunded_orders}</td>
+                        <td>{formatMoney(item.revenue_minor, item.currency)}</td>
+                        <td><button type="button" className="button button-ghost button-small" onClick={() => { setSelectedEventId(item.event_id); setTab("manage"); }}>Open</button></td>
+                      </tr>
+                    ))}</tbody>
+                  </table></div>
+                )}
+              </div>
+            </>
+          )}
+        </section>
+      )}
+
       {tab === "manage" && managedEvent && (
         <div className="manage-grid">
           <div className="panel studio-manage-panel">
@@ -390,7 +586,7 @@ export default function OrganiserPage() {
             <h4 style={{ marginTop: 16 }}>Add a tier</h4>
             <form className="form-grid" onSubmit={handleCreateTier}>
               <TextInput label="Name" required value={tierForm.name} onChange={(e) => setTierForm({ ...tierForm, name: e.target.value })} />
-              <TextInput label="Price (minor units)" type="number" required value={tierForm.price_minor} onChange={(e) => setTierForm({ ...tierForm, price_minor: e.target.value })} />
+              <TextInput label={`Ticket price in ${managedEvent.currency} (enter 0 for free)`} type="number" min="0" step="0.01" required value={tierForm.price_major} onChange={(e) => setTierForm({ ...tierForm, price_major: e.target.value })} />
               <TextInput label="Quantity" type="number" required value={tierForm.quantity} onChange={(e) => setTierForm({ ...tierForm, quantity: e.target.value })} />
               <TextInput label="Max per order" type="number" required value={tierForm.max_per_order} onChange={(e) => setTierForm({ ...tierForm, max_per_order: e.target.value })} />
               <TextInput label="Sales start" type="datetime-local" required value={tierForm.sales_start} onChange={(e) => setTierForm({ ...tierForm, sales_start: e.target.value })} />
@@ -402,7 +598,67 @@ export default function OrganiserPage() {
           </div>
 
           <div className="panel">
-            <h3>Orders ({orders.length})</h3>
+            <h3>Event attendance & ticket report</h3>
+            {reportLoading ? <p className="muted">Loading event report…</p> : eventReport ? (
+              <>
+                <div className="studio-stats">
+                  <article className="studio-stat"><div><strong>{eventReport.total_sold}</strong><span>Tickets sold</span></div></article>
+                  <article className="studio-stat"><div><strong>{eventReport.total_checked_in}</strong><span>Checked in</span></div></article>
+                  <article className="studio-stat"><div><strong>{formatMoney(eventReport.total_revenue_minor, eventReport.currency)}</strong><span>Recorded revenue</span></div></article>
+                </div>
+                <div className="table-wrap"><table className="data-table">
+                  <thead><tr><th>Ticket type</th><th>Price</th><th>Quantity</th><th>Sold</th><th>Checked in</th><th>Remaining</th></tr></thead>
+                  <tbody>{(eventReport.tiers || []).map((tier) => (
+                    <tr key={tier.tier_id}><td>{tier.name}</td><td>{formatMoney(tier.price_minor, eventReport.currency)}</td><td>{tier.quantity}</td><td>{tier.sold}</td><td>{tier.checked_in}</td><td>{tier.remaining}</td></tr>
+                  ))}</tbody>
+                </table></div>
+              </>
+            ) : <p className="muted">No report is available yet.</p>}
+            <button type="button" className="button button-ghost button-small" onClick={() => { reloadReport(); reloadInsights(); }}>
+              <RefreshCw size={14}/> Refresh report
+            </button>
+          </div>
+
+          <div className="panel">
+            <h3>Promoter referral links</h3>
+            <form className="form-grid" onSubmit={handleCreatePromoterLink}>
+              <SelectInput label="Approved promoter" required value={promoterDraft.promoter_id} onChange={(e) => setPromoterDraft({ ...promoterDraft, promoter_id: e.target.value })}>
+                <option value="">Select a promoter</option>
+                {approvedPromoters.map((promoter) => <option key={promoter.user_id} value={promoter.user_id}>{promoter.name} · Account #{promoter.user_id}</option>)}
+              </SelectInput>
+              <TextInput label="Commission (%)" type="number" min="0" max="100" step="0.01" required value={promoterDraft.commission_percent} onChange={(e) => setPromoterDraft({ ...promoterDraft, commission_percent: e.target.value })} />
+              <TextInput label="Custom referral code (optional)" value={promoterDraft.code} maxLength={40} onChange={(e) => setPromoterDraft({ ...promoterDraft, code: e.target.value })} />
+              <button className="button button-primary button-small" type="submit" disabled={creatingPromoterLink || approvedPromoters.length === 0}>
+                {creatingPromoterLink ? "Creating…" : <><UserPlus size={14}/> Assign promoter</>}
+              </button>
+              {approvedPromoters.length === 0 && <p className="muted">No active approved promoters are available yet. Promoters must apply and receive admin approval first.</p>}
+            </form>
+            {(promoterLinks || []).length === 0 ? <p className="muted">No referral links have been assigned to this event yet.</p> : (
+              <div className="notification-list">
+                {promoterLinks.map((link) => (
+                  <article className="notification-item" key={link.id}>
+                    <div>
+                      <strong>{link.code}</strong>
+                      <p className="muted">Promoter account #{link.promoter_id} · {(link.commission_bps / 100).toFixed(2)}% commission · {link.is_active ? "Active" : "Inactive"}</p>
+                    </div>
+                    <button type="button" className="button button-ghost button-small" onClick={() => handleTogglePromoterLink(link)}>
+                      {link.is_active ? "Deactivate" : "Reactivate"}
+                    </button>
+                  </article>
+                ))}
+              </div>
+            )}
+            {promoterPerformance && <p className="muted">{promoterPerformance.total_attributed_orders} attributed orders · {promoterPerformance.total_paid_orders} paid · {formatMoney(promoterPerformance.total_commission_minor, promoterPerformance.currency)} recorded commission</p>}
+          </div>
+
+          <div className="panel">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <h3>Registrations & orders ({ordersData?.total ?? orders.length})</h3>
+              <button type="button" className="button button-ghost button-small" onClick={handleExportOrders} disabled={exporting || !ordersData}>
+                <Download size={14}/> {exporting ? "Preparing export…" : "Export all attendee data"}
+              </button>
+            </div>
+            <p className="muted">Free registrations and paid orders are listed together. Export loads all pages for this event.</p>
             {orders.length === 0 && <p className="muted">No orders yet.</p>}
             {orders.length > 0 && (
               <table className="data-table">
@@ -413,7 +669,7 @@ export default function OrganiserPage() {
                   {orders.map((o) => (
                     <tr key={o.id}>
                       <td>#{o.id}</td>
-                      <td>{o.attendee_name}</td>
+                      <td>{o.attendee_name}<small>{o.attendee_email}</small></td>
                       <td>{o.tier_name}</td>
                       <td>{o.quantity}</td>
                       <td>
