@@ -201,6 +201,19 @@ export default function AdminPage() {
     checkins: item.checkins,
   })), [data.analytics]);
 
+  const revenueCurrencies = useMemo(() => [...new Set(
+    (data.analytics?.sales_by_day || []).flatMap((item) =>
+      (item.revenue_by_currency || []).map((entry) => entry.currency)
+    ),
+  )], [data.analytics]);
+  const revenueChart = useMemo(() => (data.analytics?.sales_by_day || []).map((item) => {
+    const row = { day: chartDay(item.day) };
+    (item.revenue_by_currency || []).forEach((entry) => {
+      row[entry.currency] = Number(entry.amount_minor || 0);
+    });
+    return row;
+  }), [data.analytics]);
+
   const filteredEvents = useMemo(() => data.events.filter((item) => {
     const term = query.trim().toLowerCase();
     const matchesTerm = !term || [
@@ -568,10 +581,22 @@ export default function AdminPage() {
                   </div>
                   <div className="admin-lower-grid">
                     <Panel>
-                      <div className="admin-panel-heading"><div><h3>Revenue by currency</h3><p>Paid order totals only · minor units converted for display</p></div></div>
-                      {revenueEntries.length ? <div className="admin-revenue-list">{revenueEntries.map(([currency, amount]) => (
-                        <div key={currency}><span>{currency}</span><strong>{money(amount, currency)}</strong></div>
-                      ))}</div> : <TableEmpty title="No paid revenue recorded" />}
+                      <div className="admin-panel-heading"><div><h3>Revenue trend by currency</h3><p>Each currency is charted independently; amounts are never combined.</p></div></div>
+                      {revenueChart.length && revenueCurrencies.length ? <div className="admin-chart">
+                        <ResponsiveContainer width="100%" height="100%">
+                          <AreaChart data={revenueChart} margin={{ top: 12, right: 8, left: -12, bottom: 0 }}>
+                            <CartesianGrid stroke="#edf0f6" strokeDasharray="4 4" vertical={false}/>
+                            <XAxis dataKey="day" tick={{ fill: "#8991a5", fontSize: 11 }} axisLine={false} tickLine={false} minTickGap={24}/>
+                            <YAxis tick={{ fill: "#8991a5", fontSize: 10 }} axisLine={false} tickLine={false}/>
+                            <Tooltip formatter={(value, name) => [money(value, name), name]}/>
+                            <Legend/>
+                            {revenueCurrencies.map((currency, index) => <Area key={currency} type="monotone" dataKey={currency} name={currency} stroke={["#6657d5","#169b74","#d68b3b","#3978d2","#b05dbd"][index % 5]} fill="none" strokeWidth={2.2} connectNulls/>)}
+                          </AreaChart>
+                        </ResponsiveContainer>
+                      </div> : <TableEmpty title="No paid revenue recorded for this period"/>}
+                      <div className="admin-revenue-list">{revenueEntries.map(([currency, amount]) => (
+                        <div key={currency}><span>All-time paid revenue · {currency}</span><strong>{money(amount, currency)}</strong></div>
+                      ))}</div>
                     </Panel>
                     <Panel>
                       <div className="admin-panel-heading"><div><h3>Event status distribution</h3><p>Current event catalogue</p></div></div>
