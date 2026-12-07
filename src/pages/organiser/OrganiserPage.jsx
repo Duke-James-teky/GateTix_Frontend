@@ -305,11 +305,11 @@ export default function OrganiserPage() {
     setCreatingTier(true);
     try {
       const benefits = tierForm.benefits.split(/\\r?\\n/).map((item) => item.trim()).filter(Boolean);
-      const { price_major: priceMajor, benefits: _benefits, ...tierDetails } = tierForm;
-      const priceMinor = formatMajorToMinor(priceMajor, managedEvent.currency);
+      const priceMinor = formatMajorToMinor(tierForm.price_major, managedEvent.currency);
       if (priceMinor === null) throw new Error("Enter a valid ticket price.");
       await tierService.create(selectedEventId, {
-        ...tierDetails,
+        name: tierForm.name,
+        description: tierForm.description,
         price_minor: priceMinor,
         benefits,
         quantity: Number(tierForm.quantity),

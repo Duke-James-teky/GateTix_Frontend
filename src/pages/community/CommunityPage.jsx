@@ -59,6 +59,13 @@ export default function CommunityPage() {
   const { data: ownedData, reload: reloadOwned } = useAsync(ownedLoader, [isOrganiser]);
   const ownedItems = Array.isArray(ownedData) ? ownedData : ownedData?.items || [];
 
+  const invitationsLoader = useCallback(
+    () => user ? request({ method: "get", url: endpoints.community.myCommunityInvitations }) : Promise.resolve([]),
+    [user],
+  );
+  const { data: invitationData, reload: reloadInvitations } = useAsync(invitationsLoader, [user]);
+  const communityInvitations = Array.isArray(invitationData) ? invitationData : invitationData?.items || [];
+
   const joinedLoader = useCallback(
     () => user ? request({ method: "get", url: endpoints.community.myJoined }) : Promise.resolve([]),
     [user],
@@ -73,6 +80,21 @@ export default function CommunityPage() {
       await request({ method: "post", url: endpoints.community.join(id) });
       setSuccess("You have joined the community.");
       await Promise.all([reloadPublic(), reloadJoined()]);
+    } catch (err) {
+      setError(readErrorMessage(err));
+    }
+  }
+
+  async function handleAcceptCommunityInvitation(invitation) {
+    setError("");
+    setSuccess("");
+    try {
+      await request({
+        method: "post",
+        url: endpoints.community.acceptInvitation(invitation.community_id),
+      });
+      setSuccess(`You joined ${invitation.community_title}.`);
+      await Promise.all([reloadInvitations(), reloadJoined(), reloadPublic()]);
     } catch (err) {
       setError(readErrorMessage(err));
     }
@@ -134,6 +156,33 @@ export default function CommunityPage() {
           <p className="muted">Community creation is available to approved GateTix organisers. Apply for organiser access first, then create and manage your community here.</p>
           <Link className="button button-primary button-small" to="/organiser/apply">Apply to become an organiser</Link>
         </div>
+      )}
+
+      {user && communityInvitations.length > 0 && (
+        <section style={{ marginBottom: 34 }}>
+          <div className="home-section-head">
+            <div><span className="section-kicker">INVITATIONS</span><h2>Community invitations</h2></div>
+            <span className="badge badge-amber">{communityInvitations.length} pending</span>
+          </div>
+          <div className="community-grid">
+            {communityInvitations.map((invitation) => (
+              <article className="panel" key={invitation.id} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                {invitation.community_image_url && (
+                  <img src={invitation.community_image_url} alt="" loading="lazy" style={{ width: "100%", height: 130, objectFit: "cover", borderRadius: 10 }} />
+                )}
+                <div>
+                  <h3>{invitation.community_title}</h3>
+                  <p className="muted">{invitation.community_description || "A GateTix community."}</p>
+                  <small className="muted">Invited by {invitation.organiser_name} · {invitation.role} access</small>
+                </div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: "auto" }}>
+                  <Link to={`/community/${invitation.community_id}`} className="button button-ghost button-small">View community</Link>
+                  <button type="button" className="button button-primary button-small" onClick={() => handleAcceptCommunityInvitation(invitation)}>Accept invitation</button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
       )}
 
       {isOrganiser && (

@@ -153,6 +153,7 @@ export const endpoints = {
     following: "/community/my/following",
     follow: (organiserId) => `/community/organisers/${organiserId}/follow`,
     invitations: "/community/my/invitations",
+    myCommunityInvitations: "/community/my/community-invitations",
   },
   promoters: {
     status: "/promoters/me",

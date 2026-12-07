@@ -409,7 +409,7 @@ export default function EventDetailsPage() {
                                       ) : (
                                         <input
                                           id={fieldKey}
-                                          type={field.type === "short_text" ? "text" : field.type}
+                                          type={field.type === "short_text" ? "text" : field.type === "phone" ? "tel" : field.type}
                                           maxLength={field.type === "short_text" ? 200 : undefined}
                                           required={field.required}
                                           value={value}
