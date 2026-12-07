@@ -11,6 +11,7 @@ import {
   categoryLabel,
   formatEventDate,
   formatEventDayPart,
+  formatDateRange,
   formatMoney,
   formatTime,
   isEventPast,
@@ -29,6 +30,7 @@ export function EventCard({ event, featured = false, editorial = false }) {
   const soldOut = remaining !== null && remaining !== undefined && remaining <= 0;
   const image = eventImage(event, editorial ? 1600 : 900);
   const { day, month } = formatEventDayPart(event.starts_at);
+  const dateLabel = formatDateRange(event.starts_at, event.ends_at);
   const external = Boolean(event.is_external);
   const pastStatus = event.status === "cancelled" ? "Cancelled" : past ? "Past" : null;
 
@@ -82,7 +84,7 @@ export function EventCard({ event, featured = false, editorial = false }) {
         <h3>{event.title}</h3>
         <div className="event-card-meta">
           <span>
-            <CalendarDays size={13} /> {formatEventDate(event.starts_at)}
+            <CalendarDays size={13} /> {dateLabel}
           </span>
           <span>{event.time_tbc ? "Time TBC" : formatTime(event.starts_at)}</span>
         </div>
