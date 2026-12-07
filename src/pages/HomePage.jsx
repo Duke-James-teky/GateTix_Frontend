@@ -274,8 +274,8 @@ export default function HomePage() {
         <div className="container">
           <div className="home-section-head">
             <div>
-              <span className="section-kicker">CURATED FOR YOU</span>
-              <h2>Featured events</h2>
+              <span className="section-kicker">COMING UP NEXT</span>
+              <h2>Upcoming events</h2>
               <p className="home-section-sub">
                 {upcoming.length > 0
                   ? `${upcoming.length} published event${upcoming.length === 1 ? "" : "s"} live on GateTix right now.`
