@@ -183,6 +183,22 @@ export default function OrganiserApplyPage() {
     );
   }
 
+  if (user.role === "organiser" || user.role === "admin") {
+    const destination = user.role === "admin" ? "/admin" : "/organiser";
+    return (
+      <section className="container section organiser-apply-page">
+        <PageHeading
+          eyebrow="GATETIX PARTNER APPLICATION"
+          title="Your account already has organiser access"
+          description="This account does not need to submit another organiser application."
+        />
+        <Link to={destination} className="button button-primary">
+          {user.role === "admin" ? "Open admin dashboard" : "Open organiser studio"}
+        </Link>
+      </section>
+    );
+  }
+
   return (
     <section className="container section organiser-apply-page">
       <PageHeading
