@@ -832,7 +832,8 @@ export default function OrganiserPage() {
           {insightsLoading ? <p className="muted">Loading organiser analytics…</p> : (
             <>
               <div className="studio-stats">
-                <article className="studio-stat"><span className="studio-stat-icon"><BarChart3 size={19}/></span><div><strong>{insights?.totals?.tickets_sold ?? 0}</strong><span>Paid tickets sold</span></div></article>
+                <article className="studio-stat"><span className="studio-stat-icon"><BarChart3 size={19}/></span><div><strong>{insights?.totals?.paid_tickets_sold ?? 0}</strong><span>Paid tickets sold</span></div></article>
+                <article className="studio-stat"><span className="studio-stat-icon is-amber"><Ticket size={19}/></span><div><strong>{insights?.totals?.free_registrations ?? 0}</strong><span>Free registrations</span></div></article>
                 <article className="studio-stat"><span className="studio-stat-icon is-green"><Users size={19}/></span><div><strong>{insights?.totals?.tickets_checked_in ?? 0}</strong><span>Tickets checked in</span></div></article>
                 <article className="studio-stat"><span className="studio-stat-icon is-amber"><Ticket size={19}/></span><div><strong>{insights?.totals?.reserved_tickets ?? 0}</strong><span>Tickets reserved</span></div></article>
                 <article className="studio-stat"><span className="studio-stat-icon"><CalendarDays size={19}/></span><div><strong>{insights?.totals?.refunded_orders ?? 0}</strong><span>Refunded orders</span></div></article>
@@ -862,10 +863,10 @@ export default function OrganiserPage() {
                 <h3>Event performance</h3>
                 {(insights?.by_event || []).length === 0 ? <p className="muted">Create an event to start seeing performance.</p> : (
                   <div className="table-wrap"><table className="data-table">
-                    <thead><tr><th>Event</th><th>Status</th><th>Paid tickets</th><th>Checked in</th><th>Paid orders</th><th>Refunded orders</th><th>Revenue</th><th>Manage</th></tr></thead>
+                    <thead><tr><th>Event</th><th>Status</th><th>Paid tickets</th><th>Free registrations</th><th>Total passes</th><th>Checked in</th><th>Paid orders</th><th>Refunded orders</th><th>Revenue</th><th>Manage</th></tr></thead>
                     <tbody>{insights.by_event.map((item) => (
                       <tr key={item.event_id}>
-                        <td>{item.title}</td><td>{item.status}</td><td>{item.tickets_sold}</td><td>{item.tickets_checked_in}</td><td>{item.paid_orders}</td><td>{item.refunded_orders}</td>
+                        <td>{item.title}</td><td>{item.status}</td><td>{item.paid_tickets_sold}</td><td>{item.free_registrations}</td><td>{item.tickets_sold}</td><td>{item.tickets_checked_in}</td><td>{item.paid_orders}</td><td>{item.refunded_orders}</td>
                         <td>{formatMoney(item.revenue_minor, item.currency)}</td>
                         <td><button type="button" className="button button-ghost button-small" onClick={() => { setSelectedEventId(item.event_id); setTab("manage"); }}>Open</button></td>
                       </tr>
@@ -1011,7 +1012,7 @@ export default function OrganiserPage() {
             {reportLoading ? <p className="muted">Loading event report…</p> : eventReport ? (
               <>
                 <div className="studio-stats">
-                  <article className="studio-stat"><div><strong>{eventReport.total_sold}</strong><span>Tickets sold</span></div></article>
+                  <article className="studio-stat"><div><strong>{eventReport.total_sold}</strong><span>Admission passes issued</span></div></article>
                   <article className="studio-stat"><div><strong>{eventReport.total_checked_in}</strong><span>Checked in</span></div></article>
                   <article className="studio-stat"><div><strong>{formatMoney(eventReport.total_revenue_minor, eventReport.currency)}</strong><span>Recorded revenue</span></div></article>
                 </div>
