@@ -24,7 +24,7 @@ import { TextInput } from "../../components/common/Field";
 import PageHeading from "../../components/common/PageHeading";
 import {
   categoryLabel,
-  formatEventDate,
+  formatDateRange,
   formatMoney,
   formatTimeRange,
   isEventPast,
@@ -238,7 +238,7 @@ export default function EventDetailsPage() {
 
             <div className="event-detail-meta">
               <span>
-                <CalendarDays size={15} /> {formatEventDate(event.starts_at)}
+                <CalendarDays size={15} /> {formatDateRange(event.starts_at, event.ends_at)}
               </span>
               <span>
                 <Clock size={15} />{" "}
