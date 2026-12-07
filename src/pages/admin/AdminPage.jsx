@@ -627,7 +627,8 @@ export default function AdminPage() {
                   <div className="admin-stats-grid">
                     <StatCard label="Total users" value={counts.users} note={`${counts.active_users ?? 0} active accounts`} icon={Users} tone="blue" />
                     <StatCard label="Total events" value={counts.events} note={`${counts.published_events ?? 0} published`} icon={CalendarDays} tone="purple" />
-                    <StatCard label="Tickets sold" value={counts.tickets_sold} note={`${counts.tickets_checked_in ?? 0} checked in`} icon={Ticket} tone="green" />
+                    <StatCard label="Paid tickets sold" value={counts.paid_tickets_sold ?? 0} note={`${counts.tickets_checked_in ?? 0} checked in`} icon={Ticket} tone="green" />
+                    <StatCard label="Free registrations" value={counts.free_registrations ?? 0} note={`${counts.free_registration_orders ?? 0} free registration orders`} icon={Ticket} tone="purple" />
                     <StatCard label="Paid orders" value={counts.paid_orders} note={`${counts.refunded_orders ?? 0} refunded orders`} icon={CreditCard} tone="orange" />
                   </div>
                   <div className="admin-attention-grid">
@@ -721,7 +722,7 @@ export default function AdminPage() {
                     <div className="admin-panel-heading"><div><h3>Top events</h3><p>Highest paid ticket revenue in the platform analytics snapshot</p></div><button className="admin-link-button" onClick={() => setSection("events")}>Manage events <ChevronRight size={15}/></button></div>
                     {(data.insights?.top_events || []).length ? (
                       <TableShell><thead><tr><th>Event</th><th>Status</th><th>Tickets sold</th><th>Check-ins</th><th>Revenue</th></tr></thead><tbody>
-                        {data.insights.top_events.map((event) => <tr key={event.event_id}><td><strong>{event.title}</strong><small>Event #{event.event_id}</small></td><td><StatusPill value={event.status}/></td><td>{event.tickets_sold}</td><td>{event.tickets_checked_in}</td><td>{money(event.revenue_minor, event.currency)}</td></tr>)}
+                        {data.insights.top_events.map((event) => <tr key={event.event_id}><td><strong>{event.title}</strong><small>Event #{event.event_id}</small></td><td><StatusPill value={event.status}/></td><td>{event.paid_tickets_sold}</td><td>{event.free_registrations}</td><td>{event.tickets_sold}</td><td>{event.tickets_checked_in}</td><td>{money(event.revenue_minor, event.currency)}</td></tr>)}
                       </tbody></TableShell>
                     ) : <TableEmpty title="No event performance data yet"/>}
                   </Panel>
