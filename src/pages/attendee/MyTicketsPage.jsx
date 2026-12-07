@@ -52,7 +52,7 @@ export default function MyTicketsPage() {
 
       <div className="ticket-list">
         {tickets.map((ticket) => (
-          <TicketPass key={ticket.id} ticket={ticket} holderName={user?.name} />
+          <TicketPass key={ticket.id} ticket={ticket} holderName={ticket.holder_name || user?.name} />
         ))}
       </div>
 
