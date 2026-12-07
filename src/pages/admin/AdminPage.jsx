@@ -102,6 +102,9 @@ function SearchField({ value, onChange, placeholder }) {
 
 function OrganiserApplicationDetails({ application }) {
   const details = application.application_details || {};
+  const prettyValue = (value) => String(value || "")
+    .replace(/_/g, " ")
+    .replace(/\\b\\w/g, (letter) => letter.toUpperCase());
   const items = [
     ["Primary contact", details.contact_name],
     ["Role", details.contact_role],
@@ -130,7 +133,7 @@ function OrganiserApplicationDetails({ application }) {
         {items.filter(([, value]) => Boolean(value)).map(([label, value]) => (
           <div className="admin-application-detail" key={label}>
             <span>{label}</span>
-            <strong>{value}</strong>
+            <strong>{Array.isArray(value) ? value.map(prettyValue).join(", ") : (items.some(([label, itemValue]) => itemValue === value && ["Previous events", "Plans for GateTix"].includes(label)) ? value : prettyValue(value))}</strong>
           </div>
         ))}
         {links.length > 0 && (
