@@ -168,8 +168,10 @@ export function statusLabel(status) {
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-export function isEventPast(startsAt) {
-  const date = toDate(startsAt);
+export function isEventPast(startsAt, endsAt = null) {
+  // A multi-day event remains current until its published end time has passed.
+  // For older records without an end time, fall back to the start time.
+  const date = toDate(endsAt || startsAt);
   return Boolean(date && date.getTime() < Date.now());
 }
 

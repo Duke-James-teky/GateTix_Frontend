@@ -23,7 +23,7 @@ import { categoryIcon } from "../../utils/categories";
 export function EventCard({ event, featured = false, editorial = false }) {
   const [imageFailed, setImageFailed] = useState(false);
   const Icon = categoryIcon(event.category);
-  const past = isEventPast(event.starts_at);
+  const past = isEventPast(event.starts_at, event.ends_at);
   const price = event.min_price_minor;
   const hasPrice = price !== null && price !== undefined;
   const remaining = event.tickets_remaining;

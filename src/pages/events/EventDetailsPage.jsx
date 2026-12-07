@@ -87,7 +87,7 @@ export default function EventDetailsPage() {
       return next;
     });
   }
-  const past = event ? isEventPast(event.starts_at) : false;
+  const past = event ? isEventPast(event.starts_at, event.ends_at) : false;
   const external = Boolean(event?.is_external);
   const tiers = event?.tiers || [];
   const soldOutAll = tiers.length > 0 && tiers.every((tier) => tier.remaining <= 0);
