@@ -51,6 +51,7 @@ export function EventCard({ event, featured = false, editorial = false }) {
       <div className="event-card-media">
         <img src={image.src} alt={eventAlt(event)} loading="lazy" />
         <span className="event-card-scrim" aria-hidden="true" />
+        {image.illustrative && <span className="event-card-image-note">Illustrative photo</span>}
 
         <span className="event-card-date">
           <strong>{day}</strong>
