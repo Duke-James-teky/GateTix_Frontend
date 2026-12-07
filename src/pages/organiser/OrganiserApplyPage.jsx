@@ -1,5 +1,5 @@
-import { createElement, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { createElement, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { ArrowRight, Building2, ClipboardCheck, Globe2, MapPin, ShieldCheck, Users } from "lucide-react";
 import { organiserService } from "../../services/gateTix";
 import { readErrorMessage } from "../../services/api";
@@ -38,13 +38,45 @@ function SectionTitle({ number, title, description, icon: Icon }) {
 
 export default function OrganiserApplyPage() {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const [form, setForm] = useState(() => ({
     ...INITIAL_FORM, contact_name: user?.name || "", contact_email: user?.email || "",
   }));
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [existingApplication, setExistingApplication] = useState(null);
+  const [checkingApplication, setCheckingApplication] = useState(true);
+  const [applicationCheckError, setApplicationCheckError] = useState("");
+  const [applicationCheckAttempt, setApplicationCheckAttempt] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    if (!user?.id) {
+      setCheckingApplication(false);
+      return undefined;
+    }
+
+    setCheckingApplication(true);
+    setApplicationCheckError("");
+    organiserService.myApplication()
+      .then((application) => {
+        if (active) setExistingApplication(application);
+      })
+      .catch((err) => {
+        if (!active) return;
+        if (err.response?.status === 404) {
+          setExistingApplication(null);
+          return;
+        }
+        setApplicationCheckError(readErrorMessage(err));
+      })
+      .finally(() => {
+        if (active) setCheckingApplication(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [user?.id, applicationCheckAttempt]);
 
   function update(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
@@ -65,7 +97,6 @@ export default function OrganiserApplyPage() {
   async function handleSubmit(event) {
     event.preventDefault();
     setError("");
-    setSuccess("");
     if (!form.event_categories.length) {
       setError("Choose at least one type of event your organisation plans to host.");
       return;
@@ -84,9 +115,8 @@ export default function OrganiserApplyPage() {
         facebook_url: form.facebook_url.trim() || null,
         linkedin_url: form.linkedin_url.trim() || null,
       };
-      await organiserService.apply(payload);
-      setSuccess("Your application has been submitted. The GateTix team will review the details and notify you of its decision.");
-      window.setTimeout(() => navigate("/organiser"), 1800);
+      const application = await organiserService.apply(payload);
+      setExistingApplication(application);
     } catch (err) {
       setError(readErrorMessage(err));
     } finally {
@@ -99,6 +129,72 @@ export default function OrganiserApplyPage() {
       <section className="container section">
         <PageHeading title="Apply to become an organiser" />
         <Alert tone="error">Please log in first so we can attach the application to your account.</Alert>
+      </section>
+    );
+  }
+
+  if (checkingApplication) {
+    return (
+      <section className="container section">
+        <PageHeading title="Checking your organiser application…" />
+        <p className="muted">We check your latest application first so you do not accidentally submit a duplicate.</p>
+      </section>
+    );
+  }
+
+  if (applicationCheckError) {
+    return (
+      <section className="container section">
+        <PageHeading title="We couldn't check your application" />
+        <Alert tone="error">{applicationCheckError}</Alert>
+        <button
+          type="button"
+          className="button button-ghost"
+          onClick={() => setApplicationCheckAttempt((attempt) => attempt + 1)}
+        >
+          Try again
+        </button>
+      </section>
+    );
+  }
+
+  if (existingApplication?.status === "pending" || existingApplication?.status === "approved") {
+    const approved = existingApplication.status === "approved";
+    return (
+      <section className="container section organiser-apply-page">
+        <PageHeading
+          eyebrow="GATETIX PARTNER APPLICATION"
+          title={approved ? "You're already an organiser" : "Your application is under review"}
+          description="You can check this status here at any time. We will notify you when the review is complete."
+        />
+        <div className="panel contact-card">
+          <Alert tone="success">
+            {approved
+              ? "Your organiser application was approved. Organiser access is already attached to your account."
+              : "Your application has been received and is awaiting review. You do not need to submit another one."}
+          </Alert>
+          <p><strong>{existingApplication.organisation_name}</strong> · Application #{existingApplication.id}</p>
+          <p className="muted">Status: {approved ? "Approved" : "Pending review"}</p>
+          <Link to={approved ? "/organiser" : "/dashboard"} className="button button-primary">
+            {approved ? "Open organiser studio" : "Go to your dashboard"}
+          </Link>
+        </div>
+      </section>
+    );
+  }
+
+  if (user.role === "organiser" || user.role === "admin") {
+    const destination = user.role === "admin" ? "/admin" : "/organiser";
+    return (
+      <section className="container section organiser-apply-page">
+        <PageHeading
+          eyebrow="GATETIX PARTNER APPLICATION"
+          title="Your account already has organiser access"
+          description="This account does not need to submit another organiser application."
+        />
+        <Link to={destination} className="button button-primary">
+          {user.role === "admin" ? "Open admin dashboard" : "Open organiser studio"}
+        </Link>
       </section>
     );
   }
@@ -119,7 +215,11 @@ export default function OrganiserApplyPage() {
         <p><strong>Signed in as {user.email}.</strong> Your application will be linked to this GateTix account.</p>
       </div>
       {error && <Alert tone="error">{error}</Alert>}
-      {success && <Alert tone="success">{success}</Alert>}
+      {existingApplication?.status === "rejected" && (
+        <Alert tone="info">
+          Your previous application was not approved. You can submit an updated application with any additional information requested by the review team.
+        </Alert>
+      )}
 
       <form className="organiser-application-form" onSubmit={handleSubmit}>
         <div className="organiser-form-section">

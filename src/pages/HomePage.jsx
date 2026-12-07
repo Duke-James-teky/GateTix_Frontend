@@ -88,17 +88,31 @@ export default function HomePage() {
   const { data, loading, error, reload } = useAsync(loader, []);
   const events = useMemo(() => data?.items || [], [data]);
 
+  // Load Bonny listings independently so an unrelated event-list request
+  // cannot silently hide the local spotlight.
+  const bonnyLoader = useCallback(
+    () => loadAllEvents({ city: "Bonny Island", period: "upcoming" }),
+    [],
+  );
+  const {
+    data: bonnyData,
+    loading: bonnyLoading,
+    error: bonnyError,
+    reload: reloadBonny,
+  } = useAsync(bonnyLoader, []);
+  const bonnySpotlight = useMemo(
+    () => (bonnyData?.items || [])
+      .filter((event) => /bonny/i.test(String(event.city || "") + " " + String(event.venue || "")))
+      .sort((left, right) => new Date(left.starts_at) - new Date(right.starts_at))
+      .slice(0, 4),
+    [bonnyData],
+  );
+
   const upcoming = useMemo(
     () => events
       .filter((event) => new Date(event.starts_at).getTime() > Date.now() - 3600000)
       .sort((left, right) => new Date(left.starts_at) - new Date(right.starts_at)),
     [events],
-  );
-  const bonnySpotlight = useMemo(
-    () => upcoming
-      .filter((event) => /bonny/i.test(String(event.city || "") + " " + String(event.venue || "")))
-      .slice(0, 4),
-    [upcoming],
   );
   const featured = upcoming.slice(0, 4);
   const freeEvents = upcoming.filter((event) => event.min_price_minor === 0).slice(0, 4);
@@ -230,6 +244,64 @@ export default function HomePage() {
         </div>
       </section>
 
+      <section className="home-section bonny-spotlight-section" aria-labelledby="bonny-spotlight-title">
+        <div className="container">
+          <div className="home-section-head bonny-spotlight-heading">
+            <div>
+              <span className="section-kicker">BONNY ISLAND · LOCAL EVENT GUIDE</span>
+              <h2 id="bonny-spotlight-title">Coming up on the island</h2>
+              <p className="home-section-sub">
+                Curated local listings, with organiser links and clear labels whenever a time or venue is still to be confirmed.
+              </p>
+            </div>
+            <Link to="/events?city=Bonny%20Island" className="home-text-link">
+              All Bonny events <ChevronRight size={15} />
+            </Link>
+          </div>
+
+          {bonnyLoading ? (
+            <EventGridSkeleton count={4} />
+          ) : bonnyError ? (
+            <EmptyState
+              icon={Compass}
+              title="Bonny events could not be loaded"
+              description="The local event feed did not respond. You can retry without affecting the general event listings."
+              action={
+                <button type="button" className="button button-ghost" onClick={() => reloadBonny()}>
+                  Retry Bonny events
+                </button>
+              }
+            />
+          ) : bonnySpotlight.length ? (
+            <div className="bonny-spotlight-grid">
+              {bonnySpotlight.map((event) => <EventCard event={event} key={event.id} />)}
+            </div>
+          ) : (
+            <EmptyState
+              icon={CalendarDays}
+              title="No upcoming Bonny events are published yet"
+              description="The local spotlight stays visible even when the Bonny feed is empty. Check all local listings or come back after the next event is added."
+              action={
+                <Link to="/events?city=Bonny%20Island" className="button button-ghost">
+                  Browse Bonny listings
+                </Link>
+              }
+            />
+          )}
+
+          <div className="bonny-promotion-cta">
+            <div>
+              <span className="section-kicker">FOR LOCAL EVENT TEAMS</span>
+              <strong>Want your event in the GateTix spotlight?</strong>
+              <p>Request a featured placement. Our team will confirm availability, requirements and pricing before anything is booked or paid for.</p>
+            </div>
+            <Link to="/contact#event-promotion" className="button button-ghost">
+              Request a placement <ArrowRight size={16} />
+            </Link>
+          </div>
+        </div>
+      </section>
+
       <section className="container home-section">
         <div className="home-section-head">
           <div>
@@ -345,39 +417,6 @@ export default function HomePage() {
           )}
         </div>
       </section>
-
-      {!loading && !error && bonnySpotlight.length > 0 && (
-        <section className="home-section bonny-spotlight-section">
-          <div className="container">
-            <div className="home-section-head bonny-spotlight-heading">
-              <div>
-                <span className="section-kicker">BONNY ISLAND · VERIFIED DATES</span>
-                <h2>Coming up on the island</h2>
-                <p className="home-section-sub">
-                  Local highlights with published dates and organiser information. Any unconfirmed
-                  start time is labelled clearly on the event card.
-                </p>
-              </div>
-              <Link to="/events?city=Bonny%20Island" className="home-text-link">
-                All Bonny events <ChevronRight size={15} />
-              </Link>
-            </div>
-            <div className="bonny-spotlight-grid">
-              {bonnySpotlight.map((event) => <EventCard event={event} key={event.id} />)}
-            </div>
-            <div className="bonny-promotion-cta">
-              <div>
-                <span className="section-kicker">FOR LOCAL EVENT TEAMS</span>
-                <strong>Want your event in the GateTix spotlight?</strong>
-                <p>Request a featured placement. Our team will confirm availability, requirements and pricing before anything is booked.</p>
-              </div>
-              <Link to="/contact#event-promotion" className="button button-ghost">
-                Request a placement <ArrowRight size={16} />
-              </Link>
-            </div>
-          </div>
-        </section>
-      )}
 
       <section className="container home-section">
         <div className="home-two-col">
