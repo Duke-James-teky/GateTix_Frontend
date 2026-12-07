@@ -89,8 +89,16 @@ export default function HomePage() {
   const events = useMemo(() => data?.items || [], [data]);
 
   const upcoming = useMemo(
-    () => events.filter((event) => new Date(event.starts_at).getTime() > Date.now() - 3600000),
+    () => events
+      .filter((event) => new Date(event.starts_at).getTime() > Date.now() - 3600000)
+      .sort((left, right) => new Date(left.starts_at) - new Date(right.starts_at)),
     [events],
+  );
+  const bonnySpotlight = useMemo(
+    () => upcoming
+      .filter((event) => /bonny/i.test(String(event.city || "") + " " + String(event.venue || "")))
+      .slice(0, 4),
+    [upcoming],
   );
   const featured = upcoming.slice(0, 4);
   const freeEvents = upcoming.filter((event) => event.min_price_minor === 0).slice(0, 4);
@@ -337,6 +345,39 @@ export default function HomePage() {
           )}
         </div>
       </section>
+
+      {!loading && !error && bonnySpotlight.length > 0 && (
+        <section className="home-section bonny-spotlight-section">
+          <div className="container">
+            <div className="home-section-head bonny-spotlight-heading">
+              <div>
+                <span className="section-kicker">BONNY ISLAND · VERIFIED DATES</span>
+                <h2>Coming up on the island</h2>
+                <p className="home-section-sub">
+                  Local highlights with published dates and organiser information. Any unconfirmed
+                  start time is labelled clearly on the event card.
+                </p>
+              </div>
+              <Link to="/events?city=Bonny%20Island" className="home-text-link">
+                All Bonny events <ChevronRight size={15} />
+              </Link>
+            </div>
+            <div className="bonny-spotlight-grid">
+              {bonnySpotlight.map((event) => <EventCard event={event} key={event.id} />)}
+            </div>
+            <div className="bonny-promotion-cta">
+              <div>
+                <span className="section-kicker">FOR LOCAL EVENT TEAMS</span>
+                <strong>Want your event in the GateTix spotlight?</strong>
+                <p>Request a featured placement. Our team will confirm availability, requirements and pricing before anything is booked.</p>
+              </div>
+              <Link to="/contact#event-promotion" className="button button-ghost">
+                Request a placement <ArrowRight size={16} />
+              </Link>
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="container home-section">
         <div className="home-two-col">
