@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
@@ -16,10 +17,11 @@ import {
   isEventPast,
   joinPlaces,
 } from "../../utils/format";
-import { eventAlt, eventImage } from "../../utils/eventMedia";
+import { categoryImage, eventAlt, eventImage } from "../../utils/eventMedia";
 import { categoryIcon } from "../../utils/categories";
 
 export function EventCard({ event, featured = false, editorial = false }) {
+  const [imageFailed, setImageFailed] = useState(false);
   const Icon = categoryIcon(event.category);
   const past = isEventPast(event.starts_at);
   const price = event.min_price_minor;
@@ -49,9 +51,14 @@ export function EventCard({ event, featured = false, editorial = false }) {
       className={`event-card${featured ? " event-card-featured" : ""}${editorial ? " event-card-editorial" : ""}`}
     >
       <div className="event-card-media">
-        <img src={image.src} alt={eventAlt(event)} loading="lazy" />
+        <img
+          src={imageFailed ? categoryImage(event.category, event.id, editorial ? 1600 : 900) : image.src}
+          alt={imageFailed ? `${event.title || "Event"} — illustrative event photo` : eventAlt(event)}
+          loading="lazy"
+          onError={() => setImageFailed(true)}
+        />
         <span className="event-card-scrim" aria-hidden="true" />
-        {image.illustrative && <span className="event-card-image-note">Illustrative photo</span>}
+        {(image.illustrative || imageFailed) && <span className="event-card-image-note">Illustrative photo</span>}
 
         <span className="event-card-date">
           <strong>{day}</strong>

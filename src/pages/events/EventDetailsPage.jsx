@@ -32,7 +32,7 @@ import {
   joinPlaces,
 } from "../../utils/format";
 import { loadAllEvents } from "../../utils/events";
-import { eventAlt, eventImage } from "../../utils/eventMedia";
+import { categoryImage, eventAlt, eventImage } from "../../utils/eventMedia";
 
 export default function EventDetailsPage() {
   usePageTitle("Event details");
@@ -51,6 +51,7 @@ export default function EventDetailsPage() {
   const [waitlistStatus, setWaitlistStatus] = useState(null);
   const [actionError, setActionError] = useState("");
   const [checkingOut, setCheckingOut] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
 
   const loader = useCallback(() => eventService.detail(eventId), [eventId]);
   const { data: event, loading, error, reload } = useAsync(loader, [eventId]);
@@ -74,6 +75,10 @@ export default function EventDetailsPage() {
       Array.from({ length: quantity }, (_, index) => current[index] || {})
     );
   }, [quantity]);
+
+  useEffect(() => {
+    setImageFailed(false);
+  }, [event?.id]);
 
   function updateRegistrationAnswer(attendeeIndex, fieldId, value) {
     setRegistrationAnswers((current) => {
@@ -201,9 +206,13 @@ export default function EventDetailsPage() {
 
         <div className="event-detail-hero">
           <div className="event-detail-media">
-            <img src={image.src} alt={eventAlt(event)} />
+            <img
+              src={imageFailed ? categoryImage(event.category, event.id, 1600) : image.src}
+              alt={imageFailed ? `${event.title || "Event"} — illustrative event photo` : eventAlt(event)}
+              onError={() => setImageFailed(true)}
+            />
             <span className="event-detail-photo-credit">
-              {image.illustrative
+              {image.illustrative || imageFailed
                 ? "Illustrative image"
                 : event.flyer_credit || "Official event artwork"}
             </span>
