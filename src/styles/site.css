@@ -3369,3 +3369,7 @@ body,
   .admin-application-details-grid { min-width: 0; grid-template-columns: 1fr; }
   .admin-application-links { grid-column: auto; }
 }
+
+.contact-grid {
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+}
