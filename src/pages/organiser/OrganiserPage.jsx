@@ -326,6 +326,7 @@ export default function OrganiserPage() {
         max_per_order: Number(tierForm.max_per_order),
         sales_start: new Date(tierForm.sales_start).toISOString(),
         sales_end: new Date(tierForm.sales_end).toISOString(),
+        is_active: tierForm.is_active,
       });
       setSuccess("Tier added.");
       setTierForm({ name: "", price_major: "0", description: "", benefits: "", quantity: 10, sales_start: "", sales_end: "", max_per_order: 5, is_active: true });
@@ -866,6 +867,10 @@ export default function OrganiserPage() {
               <TextInput label="Max per order" type="number" required value={tierForm.max_per_order} onChange={(e) => setTierForm({ ...tierForm, max_per_order: e.target.value })} />
               <TextInput label="Sales start" type="datetime-local" required value={tierForm.sales_start} onChange={(e) => setTierForm({ ...tierForm, sales_start: e.target.value })} />
               <TextInput label="Sales end" type="datetime-local" required value={tierForm.sales_end} onChange={(e) => setTierForm({ ...tierForm, sales_end: e.target.value })} />
+              <label className="checkbox-row">
+                <input type="checkbox" checked={tierForm.is_active} onChange={(e) => setTierForm({ ...tierForm, is_active: e.target.checked })} />
+                Make this ticket tier active immediately
+              </label>
               <button className="button button-primary button-small" type="submit" disabled={creatingTier}>
                 {creatingTier ? "Adding…" : "Add tier"}
               </button>
