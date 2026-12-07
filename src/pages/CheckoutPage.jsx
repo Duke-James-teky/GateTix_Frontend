@@ -93,9 +93,30 @@ export default function CheckoutPage() {
           <strong>{order.tier_name} × {order.quantity}</strong>
         </div>
         <div className="checkout-row">
-          <span className="muted">Total</span>
-          <strong className="checkout-total">{formatMoney(order.total_minor, order.currency)}</strong>
+          <span className="muted">Ticket subtotal</span>
+          <strong>{formatMoney(order.total_minor, order.currency)}</strong>
         </div>
+        {(Number(order.service_fee_minor || 0) > 0) && (
+          <div className="checkout-row">
+            <span className="muted">GateTix service fee</span>
+            <strong>{formatMoney(order.service_fee_minor, order.currency)}</strong>
+          </div>
+        )}
+        {(Number(order.processing_fee_minor || 0) > 0) && (
+          <div className="checkout-row">
+            <span className="muted">Payment processing fee (estimated)</span>
+            <strong>{formatMoney(order.processing_fee_minor, order.currency)}</strong>
+          </div>
+        )}
+        <div className="checkout-row">
+          <span className="muted">Total due</span>
+          <strong className="checkout-total">
+            {formatMoney(order.buyer_total_minor ?? order.total_minor, order.currency)}
+          </strong>
+        </div>
+        <p className="muted checkout-note">
+          The fee breakdown is calculated by GateTix and fixed for this order before you continue to payment.
+        </p>
 
         {error && <Alert tone="error">{error}</Alert>}
 
