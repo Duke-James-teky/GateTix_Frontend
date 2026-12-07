@@ -520,7 +520,9 @@ export default function OrganiserPage() {
 
       const columns = [
         "Order ID", "Event", "Attendee name", "Attendee email", "Ticket type",
-        "Quantity", "Amount (minor units)", "Currency", "Order status",
+        "Quantity", "Ticket subtotal (minor units)", "GateTix fee (minor units)",
+        "Processing fee (minor units)", "Buyer total (minor units)", "Currency",
+        "Order status", "Payment provider", "Payment reference", "Payment status",
         "Registration answers", "Ticket codes", "Ticket statuses", "Checked in at",
       ];
       const quote = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
@@ -532,8 +534,14 @@ export default function OrganiserPage() {
         order.tier_name,
         order.quantity,
         order.total_minor,
+        order.service_fee_minor || 0,
+        order.processing_fee_minor || 0,
+        order.buyer_total_minor ?? order.total_minor,
         order.currency,
         order.status,
+        order.payment_provider || "",
+        order.payment_reference || "",
+        order.payment_status || "",
         JSON.stringify(order.registration_answers || []),
         (order.tickets || []).map((ticket) => ticket.code).join("; "),
         (order.tickets || []).map((ticket) => ticket.status).join("; "),
@@ -1115,7 +1123,11 @@ export default function OrganiserPage() {
             {orders.length > 0 && (
               <table className="data-table">
                 <thead>
-                  <tr><th>Order</th><th>Attendee</th><th>Tier</th><th>Qty</th><th>Type</th><th>Status</th></tr>
+                  <tr>
+                    <th>Order</th><th>Attendee</th><th>Tier</th><th>Qty</th>
+                    <th>Ticket subtotal</th><th>GateTix fee</th><th>Processing fee</th>
+                    <th>Buyer total</th><th>Payment reference</th><th>Payment status</th><th>Order status</th>
+                  </tr>
                 </thead>
                 <tbody>
                   {orders.map((o) => (
@@ -1125,12 +1137,15 @@ export default function OrganiserPage() {
                       <td>{o.tier_name}</td>
                       <td>{o.quantity}</td>
                       <td>
-                        {Number(o.total_minor) === 0 ? (
-                          <span className="badge badge-green">Free registration</span>
-                        ) : (
-                          formatMoney(o.total_minor, o.currency)
-                        )}
+                        {Number(o.total_minor) === 0
+                          ? <span className="badge badge-green">Free registration</span>
+                          : formatMoney(o.total_minor, o.currency)}
                       </td>
+                      <td>{formatMoney(o.service_fee_minor || 0, o.currency)}</td>
+                      <td>{formatMoney(o.processing_fee_minor || 0, o.currency)}</td>
+                      <td><strong>{formatMoney(o.buyer_total_minor ?? o.total_minor, o.currency)}</strong></td>
+                      <td><small className="mono">{o.payment_reference || "—"}</small><small>{o.payment_provider || ""}</small></td>
+                      <td>{o.payment_status ? <span className={`badge badge-${o.payment_status}`}>{o.payment_status}</span> : "—"}</td>
                       <td><span className={`badge badge-${o.status}`}>{o.status}</span></td>
                     </tr>
                   ))}
