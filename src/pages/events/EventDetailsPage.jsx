@@ -25,6 +25,7 @@ import PageHeading from "../../components/common/PageHeading";
 import {
   categoryLabel,
   formatDateRange,
+  formatEventDate,
   formatMoney,
   formatTimeRange,
   isEventPast,
