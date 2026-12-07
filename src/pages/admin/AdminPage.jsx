@@ -3,7 +3,7 @@ import {
   Activity, AlertTriangle, BadgeCheck, Building2, CalendarDays, CheckCircle2,
   ChevronRight, CreditCard, ExternalLink, FileImage, Filter, LayoutDashboard,
   LoaderCircle, Megaphone, RefreshCw, Search, ShieldCheck, Ticket, Users,
-  Wallet, XCircle, Sparkles, Image as ImageIcon,
+  Wallet, XCircle, Sparkles, Image as ImageIcon, Mail,
 } from "lucide-react";
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer,
@@ -31,6 +31,7 @@ const NAV_ITEMS = [
   { id: "checkin", label: "Check-in devices", icon: Ticket },
   { id: "content", label: "Content & listings", icon: ImageIcon },
   { id: "security", label: "Security & sessions", icon: ShieldCheck },
+  { id: "email", label: "Email delivery", icon: Mail },
   { id: "activity", label: "Audit activity", icon: Activity },
 ];
 
@@ -208,6 +209,11 @@ export default function AdminPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [notice, setNotice] = useState({ type: "", message: "" });
   const [busyKey, setBusyKey] = useState("");
+  const [emailStatus, setEmailStatus] = useState(null);
+  const [emailStatusLoading, setEmailStatusLoading] = useState(false);
+  const [emailStatusError, setEmailStatusError] = useState("");
+  const [emailTestBusy, setEmailTestBusy] = useState(false);
+  const [emailTestResult, setEmailTestResult] = useState(null);
   const [artworkEvent, setArtworkEvent] = useState(null);
   const [artworkDraft, setArtworkDraft] = useState({});
   const [artworkFile, setArtworkFile] = useState(null);
@@ -281,6 +287,35 @@ export default function AdminPage() {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  async function loadEmailStatus() {
+    setEmailStatusLoading(true);
+    setEmailStatusError("");
+    try {
+      const result = await request({ method: "get", url: endpoints.admin.emailStatus });
+      setEmailStatus(result);
+    } catch (error) {
+      setEmailStatusError(readErrorMessage(error));
+    } finally {
+      setEmailStatusLoading(false);
+    }
+  }
+
+  async function sendEmailTest() {
+    setEmailTestBusy(true);
+    setEmailTestResult(null);
+    try {
+      const result = await request({ method: "post", url: endpoints.admin.emailTest });
+      setEmailTestResult({
+        type: "success",
+        message: result.message || "The provider accepted the test email for delivery.",
+      });
+    } catch (error) {
+      setEmailTestResult({ type: "error", message: readErrorMessage(error) });
+    } finally {
+      setEmailTestBusy(false);
+    }
+  }
 
   const counts = data.insights?.totals || {};
   const pendingOrganisers = data.organisers.filter((item) => item.status === "pending").length;
@@ -611,7 +646,12 @@ export default function AdminPage() {
                 key={item.id}
                 type="button"
                 className={`admin-nav-link ${active ? "is-active" : ""}`}
-                onClick={() => { setSection(item.id); setQuery(""); setStatusFilter("all"); }}
+                onClick={() => {
+                  setSection(item.id);
+                  setQuery("");
+                  setStatusFilter("all");
+                  if (item.id === "email") loadEmailStatus();
+                }}
                 aria-current={active ? "page" : undefined}
               >
                 <Icon size={18} />
@@ -972,6 +1012,116 @@ export default function AdminPage() {
                     {data.devices.filter((device) => statusFilter === "all" || (statusFilter === "active" ? device.is_active : !device.is_active)).map((device) => <tr key={device.id}><td><strong>{device.label}</strong><small>Device #{device.id}</small></td><td>Event #{device.event_id}</td><td>User #{device.user_id}</td><td>{dateTimeLabel(device.created_at)}</td><td>{dateTimeLabel(device.last_synced_at)}</td><td><StatusPill value={device.is_active ? "active" : "revoked"}/></td><td><button className={`admin-button ${device.is_active ? "admin-button--danger" : "admin-button--success"}`} onClick={() => setDeviceActive(device,!device.is_active)}>{device.is_active ? "Revoke device" : "Reactivate"}</button></td></tr>)}
                   </tbody></TableShell> : <TableEmpty title="No check-in devices match"/>}</Panel>
                   <LoadMoreRows meta={listMeta.devices} busy={moreBusy === "devices"} onClick={() => loadMore("devices")} />
+                </>
+              )}
+
+              {section === "email" && (
+                <>
+                  <SectionHeader
+                    eyebrow="DELIVERY HEALTH"
+                    title="Transactional email"
+                    description="Check the live provider configuration and send one diagnostic message to your own administrator account."
+                    right={
+                      <button
+                        type="button"
+                        className="admin-button admin-button--secondary"
+                        onClick={loadEmailStatus}
+                        disabled={emailStatusLoading}
+                      >
+                        {emailStatusLoading ? "Checking…" : "Refresh status"}
+                      </button>
+                    }
+                  />
+                  {emailStatusError && (
+                    <div className="admin-notice admin-notice--error">
+                      <AlertTriangle size={17} /><span>{emailStatusError}</span>
+                    </div>
+                  )}
+                  {emailStatusLoading && !emailStatus && (
+                    <Panel><TableEmpty title="Checking email configuration…" description="Reading provider readiness from the backend. Secret values are never returned." /></Panel>
+                  )}
+                  {emailStatus && (
+                    <>
+                      <div className="admin-stats-grid admin-stats-grid--three">
+                        <StatCard
+                          label="Selected provider"
+                          value={emailStatus.provider === "brevo" ? "Brevo" : emailStatus.provider === "smtp" ? "SMTP" : "Not configured"}
+                          note="Provider selected by the backend"
+                          icon={Mail}
+                          tone="purple"
+                        />
+                        <StatCard
+                          label="Configuration"
+                          value={emailStatus.configured ? "Ready" : "Incomplete"}
+                          note="Presence checks only; no credentials are exposed"
+                          icon={emailStatus.configured ? BadgeCheck : AlertTriangle}
+                          tone={emailStatus.configured ? "green" : "orange"}
+                        />
+                        <StatCard
+                          label="Environment"
+                          value={emailStatus.environment || "Unknown"}
+                          note="Production requires Brevo"
+                          icon={ShieldCheck}
+                          tone="blue"
+                        />
+                      </div>
+                      <Panel>
+                        <SectionHeader
+                          eyebrow="CONFIGURATION"
+                          title="Provider readiness"
+                          description="These checks confirm that the expected setting names have non-empty values. They do not reveal or validate secret contents."
+                        />
+                        <div className="admin-application-details-grid">
+                          <div className="admin-application-detail">
+                            <span>Brevo API key</span>
+                            <strong>{emailStatus.brevo?.api_key_present ? "Present" : "Missing"}</strong>
+                          </div>
+                          <div className="admin-application-detail">
+                            <span>Brevo sender address</span>
+                            <strong>{emailStatus.brevo?.sender_email_present ? "Present" : "Missing"}</strong>
+                          </div>
+                          <div className="admin-application-detail">
+                            <span>SMTP username</span>
+                            <strong>{emailStatus.smtp?.username_present ? "Present" : "Missing"}</strong>
+                          </div>
+                          <div className="admin-application-detail">
+                            <span>SMTP password</span>
+                            <strong>{emailStatus.smtp?.password_present ? "Present" : "Missing"}</strong>
+                          </div>
+                          <div className="admin-application-detail">
+                            <span>SMTP from address</span>
+                            <strong>{emailStatus.smtp?.from_address_present ? "Present" : "Missing"}</strong>
+                          </div>
+                        </div>
+                        {emailStatus.missing_configuration?.length > 0 && (
+                          <div className="admin-notice admin-notice--warning">
+                            <AlertTriangle size={17} />
+                            <span>Missing configuration: {emailStatus.missing_configuration.join(", ")}</span>
+                          </div>
+                        )}
+                        <div className="admin-form-actions">
+                          <button
+                            type="button"
+                            className="admin-button admin-button--primary"
+                            onClick={sendEmailTest}
+                            disabled={!emailStatus.configured || emailTestBusy}
+                          >
+                            {emailTestBusy ? "Sending test…" : "Send test email to my admin address"}
+                          </button>
+                          <span className="admin-result-count">Recipient: {user.email}</span>
+                        </div>
+                        <p className="admin-footnote">
+                          A successful test means the provider accepted the message for delivery. It does not guarantee inbox placement; also check spam and sender-domain authentication.
+                        </p>
+                        {emailTestResult && (
+                          <div className={`admin-notice admin-notice--${emailTestResult.type === "success" ? "success" : "error"}`}>
+                            {emailTestResult.type === "success" ? <CheckCircle2 size={17} /> : <AlertTriangle size={17} />}
+                            <span>{emailTestResult.message}</span>
+                          </div>
+                        )}
+                      </Panel>
+                    </>
+                  )}
                 </>
               )}
 
