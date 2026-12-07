@@ -389,7 +389,7 @@ export default function OrganiserPage() {
       const columns = [
         "Order ID", "Event", "Attendee name", "Attendee email", "Ticket type",
         "Quantity", "Amount (minor units)", "Currency", "Order status",
-        "Ticket codes", "Ticket statuses", "Checked in at",
+        "Registration answers", "Ticket codes", "Ticket statuses", "Checked in at",
       ];
       const quote = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
       const rows = allOrders.map((order) => [
@@ -402,6 +402,7 @@ export default function OrganiserPage() {
         order.total_minor,
         order.currency,
         order.status,
+        JSON.stringify(order.registration_answers || []),
         (order.tickets || []).map((ticket) => ticket.code).join("; "),
         (order.tickets || []).map((ticket) => ticket.status).join("; "),
         (order.tickets || []).map((ticket) => ticket.checked_in_at || "").join("; "),
@@ -815,6 +816,12 @@ export default function OrganiserPage() {
                         {tier.price_minor === 0 ? "Free" : formatMoney(tier.price_minor, managedEvent.currency)}
                       </span>
                     </div>
+                    {tier.description && <p className="tier-meta">{tier.description}</p>}
+                    {(tier.benefits || []).length > 0 && (
+                      <ul className="tier-meta" style={{ margin: "4px 0", paddingLeft: 18 }}>
+                        {tier.benefits.map((benefit) => <li key={benefit}>{benefit}</li>)}
+                      </ul>
+                    )}
                     <p className="tier-meta">{tier.remaining} of {tier.quantity} left · max {tier.max_per_order} per order</p>
                   </div>
                 </div>

@@ -117,6 +117,12 @@ export function TicketTierRow({ tier, currency, onSelect, selected, quantity, on
             {tier.price_minor === 0 ? "Free" : formatMoney(tier.price_minor, currency)}
           </span>
         </div>
+        {tier.description && <p className="tier-meta">{tier.description}</p>}
+        {(tier.benefits || []).length > 0 && (
+          <ul className="tier-meta" style={{ margin: "4px 0 0", paddingLeft: 18 }}>
+            {tier.benefits.map((benefit) => <li key={benefit}>{benefit}</li>)}
+          </ul>
+        )}
         <p className="tier-meta">
           {soldOut
             ? "Sold out"
