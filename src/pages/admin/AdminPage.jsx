@@ -130,12 +130,15 @@ function OrganiserApplicationDetails({ application }) {
     <details className="admin-application-details">
       <summary>Review full application</summary>
       <div className="admin-application-details-grid">
-        {items.filter(([, value]) => Boolean(value)).map(([label, value]) => (
-          <div className="admin-application-detail" key={label}>
-            <span>{label}</span>
-            <strong>{Array.isArray(value) ? value.map(prettyValue).join(", ") : (items.some(([label, itemValue]) => itemValue === value && ["Previous events", "Plans for GateTix"].includes(label)) ? value : prettyValue(value))}</strong>
-          </div>
-        ))}
+        {items.filter(([, value]) => Boolean(value)).map(([label, value]) => {
+          const isNarrative = ["Previous events", "Plans for GateTix"].includes(label);
+          return (
+            <div className="admin-application-detail" key={label}>
+              <span>{label}</span>
+              <strong>{isNarrative ? value : (Array.isArray(value) ? value.map(prettyValue).join(", ") : prettyValue(value))}</strong>
+            </div>
+          );
+        })}
         {links.length > 0 && (
           <div className="admin-application-detail admin-application-links">
             <span>Public pages</span>
