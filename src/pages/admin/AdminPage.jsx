@@ -100,6 +100,62 @@ function SearchField({ value, onChange, placeholder }) {
   );
 }
 
+function OrganiserApplicationDetails({ application }) {
+  const details = application.application_details || {};
+  const prettyValue = (value) => String(value || "")
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+  const items = [
+    ["Primary contact", details.contact_name],
+    ["Role", details.contact_role],
+    ["Email", details.contact_email],
+    ["Phone / WhatsApp", details.contact_phone],
+    ["Location", [details.city, details.state].filter(Boolean).join(", ")],
+    ["Organisation type", details.organisation_type],
+    ["Registration", details.registration_status],
+    ["Event categories", (details.event_categories || []).join(", ")],
+    ["Event frequency", details.event_frequency],
+    ["Expected audience", details.expected_audience],
+    ["Previous events", details.past_events],
+    ["Plans for GateTix", details.about_events],
+  ];
+  const links = [
+    ["Website", details.website],
+    ["Instagram", details.instagram_url],
+    ["Facebook", details.facebook_url],
+    ["LinkedIn", details.linkedin_url],
+  ].filter(([, url]) => Boolean(url));
+
+  return (
+    <details className="admin-application-details">
+      <summary>Review full application</summary>
+      <div className="admin-application-details-grid">
+        {items.filter(([, value]) => Boolean(value)).map(([label, value]) => {
+          const isNarrative = ["Previous events", "Plans for GateTix"].includes(label);
+          return (
+            <div className="admin-application-detail" key={label}>
+              <span>{label}</span>
+              <strong>{isNarrative ? value : (Array.isArray(value) ? value.map(prettyValue).join(", ") : prettyValue(value))}</strong>
+            </div>
+          );
+        })}
+        {links.length > 0 && (
+          <div className="admin-application-detail admin-application-links">
+            <span>Public pages</span>
+            <div>{links.map(([label, url]) => (
+              <a key={label} href={url} target="_blank" rel="noreferrer">{label}</a>
+            ))}</div>
+          </div>
+        )}
+        <div className="admin-application-detail">
+          <span>Accuracy declaration</span>
+          <strong>{details.accepted_terms ? "Confirmed" : "Not recorded"}</strong>
+        </div>
+      </div>
+    </details>
+  );
+}
+
 function TableEmpty({ title = "Nothing to show yet", description = "Records will appear here when the platform has activity." }) {
   return (
     <div className="admin-empty">
@@ -734,7 +790,7 @@ export default function AdminPage() {
                   <SectionHeader eyebrow="PARTNER MANAGEMENT" title="Organiser applications" description="Review organiser applications before granting access to event creation and management." />
                   <div className="admin-toolbar"><SearchField value={query} onChange={setQuery} placeholder="Search organisation or application ID…"/><select className="admin-select" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="all">All statuses</option><option value="pending">Pending</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select><span className="admin-result-count">{filteredOrganisers.length} records loaded</span></div>
                   <Panel>{filteredOrganisers.length ? <TableShell><thead><tr><th>Application</th><th>Organisation</th><th>Applicant ID</th><th>Submitted</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-                    {filteredOrganisers.map((item) => <tr key={item.id}><td>#{item.id}</td><td><strong>{item.organisation_name}</strong></td><td>{item.user_id}</td><td>{dateLabel(item.created_at)}</td><td><StatusPill value={item.status}/></td><td>{item.status === "pending" ? <div className="admin-row-actions"><button className="admin-button admin-button--success" onClick={() => decideOrganiser(item.id, "approved")} disabled={busyKey === `organiser-${item.id}`}>Approve</button><button className="admin-button admin-button--danger" onClick={() => decideOrganiser(item.id, "rejected")} disabled={busyKey === `organiser-${item.id}`}>Reject</button></div> : "Reviewed"}</td></tr>)}
+                    {filteredOrganisers.map((item) => <tr key={item.id}><td>#{item.id}</td><td><strong>{item.organisation_name}</strong><OrganiserApplicationDetails application={item}/></td><td>{item.user_id}</td><td>{dateLabel(item.created_at)}</td><td><StatusPill value={item.status}/></td><td>{item.status === "pending" ? <div className="admin-row-actions"><button className="admin-button admin-button--success" onClick={() => decideOrganiser(item.id, "approved")} disabled={busyKey === `organiser-${item.id}`}>Approve</button><button className="admin-button admin-button--danger" onClick={() => decideOrganiser(item.id, "rejected")} disabled={busyKey === `organiser-${item.id}`}>Reject</button></div> : "Reviewed"}</td></tr>)}
                   </tbody></TableShell> : <TableEmpty title="No organiser applications match"/>}</Panel>
                   <LoadMoreRows meta={listMeta.organisers} busy={moreBusy === "organisers"} onClick={() => loadMore("organisers")} />
                 </>

@@ -3069,3 +3069,323 @@ body,
   .ticket-pass-event-art { max-height: 165px; }
   .ticket-pass-event-art img { max-height: 165px; }
 }
+
+
+/* --------------------------------------------------- Bonny Island discovery */
+.bonny-spotlight-section {
+  padding: 40px 0;
+  background:
+    radial-gradient(ellipse at 4% 0%, rgba(124, 92, 255, 0.14), transparent 48%),
+    linear-gradient(180deg, rgba(18, 27, 47, 0.62), rgba(7, 11, 22, 0.18));
+  border-top: 1px solid rgba(255,255,255,.06);
+  border-bottom: 1px solid rgba(255,255,255,.06);
+}
+.bonny-spotlight-heading .home-section-sub { max-width: 650px; }
+.bonny-spotlight-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+.bonny-promotion-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 22px;
+  padding: 20px 22px;
+  border: 1px solid rgba(155,123,255,.24);
+  border-radius: 16px;
+  background: linear-gradient(110deg, rgba(124,92,255,.13), rgba(74,222,159,.045));
+}
+.bonny-promotion-cta > div { max-width: 670px; }
+.bonny-promotion-cta strong {
+  display: block;
+  margin: 3px 0 4px;
+  color: #f4f1ff;
+  font: 800 17px/1.35 "Manrope", sans-serif;
+}
+.bonny-promotion-cta p {
+  margin: 0;
+  color: #9ba8c2;
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+.bonny-promotion-cta .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+/* ---------------------------------------------- organiser application form */
+.organiser-apply-intro {
+  margin: 18px 0 22px;
+  padding: 16px 18px;
+  border: 1px solid rgba(255,255,255,.09);
+  border-radius: 14px;
+  background: #0d1424;
+}
+.organiser-apply-trust {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px 18px;
+}
+.organiser-apply-trust span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #c2b5ff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.organiser-apply-intro p {
+  margin: 10px 0 0;
+  color: #97a4ba;
+  font-size: 12px;
+}
+.organiser-application-form {
+  max-width: 940px;
+  margin: 0 auto;
+  padding: clamp(18px, 3vw, 34px);
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 20px;
+  background: linear-gradient(155deg, rgba(18,27,47,.96), rgba(10,16,29,.98));
+  box-shadow: 0 25px 75px rgba(0,0,0,.2);
+}
+.organiser-form-section {
+  padding: 0 0 27px;
+  margin-bottom: 25px;
+  border-bottom: 1px solid rgba(255,255,255,.08);
+}
+.organiser-form-section-title {
+  display: grid;
+  grid-template-columns: 36px 42px minmax(0,1fr);
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.organiser-form-number {
+  color: #9b7bff;
+  font: 800 13px/1 "Manrope", sans-serif;
+}
+.organiser-form-section-icon {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(155,123,255,.25);
+  border-radius: 12px;
+  background: rgba(124,92,255,.12);
+  color: #c3b5ff;
+}
+.organiser-form-section-title h2 {
+  margin: 0 0 3px;
+  font-size: 17px;
+}
+.organiser-form-section-title p {
+  margin: 0;
+  color: #93a0b6;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.organiser-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 2px 18px;
+}
+.organiser-application-form .field { margin-bottom: 13px; }
+.organiser-application-form .field label,
+.organiser-input-label {
+  display: block;
+  margin-bottom: 7px;
+  color: #e5eaf4;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.organiser-application-form .field input,
+.organiser-application-form .field select,
+.organiser-application-form .field textarea {
+  width: 100%;
+  min-height: 46px;
+  padding: 11px 13px;
+  border: 1px solid rgba(174,190,220,.18);
+  border-radius: 10px;
+  background: rgba(4,9,19,.55);
+  color: #f0f3fb;
+  font: inherit;
+  font-size: 13px;
+}
+.organiser-application-form .field textarea {
+  min-height: 112px;
+  resize: vertical;
+}
+.organiser-application-form .field input:focus,
+.organiser-application-form .field select:focus,
+.organiser-application-form .field textarea:focus {
+  outline: none;
+  border-color: #9b7bff;
+  box-shadow: 0 0 0 3px rgba(124,92,255,.13);
+}
+.organiser-interest-block { margin-bottom: 18px; }
+.organiser-input-label b { color: #ff9aab; }
+.organiser-interest-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: 8px;
+}
+.organiser-interest-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 43px;
+  padding: 9px 11px;
+  border: 1px solid rgba(255,255,255,.1);
+  border-radius: 10px;
+  background: rgba(255,255,255,.025);
+  color: #b5c0d3;
+  cursor: pointer;
+  font-size: 11.5px;
+  transition: border-color .18s ease, background .18s ease;
+}
+.organiser-interest-option.is-selected {
+  border-color: rgba(155,123,255,.55);
+  background: rgba(124,92,255,.12);
+  color: #f0edff;
+}
+.organiser-interest-option input,
+.organiser-terms input {
+  accent-color: #8b6cff;
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.organiser-form-declaration {
+  padding: 16px;
+  border: 1px solid rgba(74,222,159,.22);
+  border-radius: 12px;
+  background: rgba(74,222,159,.045);
+}
+.organiser-terms {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: #e2e9f4;
+  font-size: 12px;
+  line-height: 1.55;
+  cursor: pointer;
+}
+.organiser-terms input { margin-top: 2px; }
+.organiser-form-declaration p {
+  margin: 9px 0 0 26px;
+  color: #94a2b8;
+  font-size: 11px;
+  line-height: 1.55;
+}
+.organiser-form-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  margin-top: 20px;
+}
+.organiser-form-actions > span {
+  color: #8997ad;
+  font-size: 11px;
+}
+.organiser-form-actions .button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 210px;
+}
+.organiser-application-form .field-hint {
+  color: #8e9bb1;
+  font-size: 11px;
+}
+
+/* -------------------------------------------- admin application disclosure */
+.admin-application-details {
+  margin-top: 7px;
+  max-width: 430px;
+}
+.admin-application-details summary {
+  width: fit-content;
+  color: #ad9bff;
+  cursor: pointer;
+  font-size: 10.5px;
+  font-weight: 700;
+}
+.admin-application-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0,1fr));
+  gap: 8px;
+  min-width: 320px;
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid rgba(255,255,255,.09);
+  border-radius: 10px;
+  background: #0b1220;
+  white-space: normal;
+}
+.admin-application-detail {
+  min-width: 0;
+}
+.admin-application-detail > span {
+  display: block;
+  margin-bottom: 2px;
+  color: #8492aa;
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+}
+.admin-application-detail strong {
+  display: block;
+  color: #dce4f2;
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.admin-application-links { grid-column: 1 / -1; }
+.admin-application-links div { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-application-links a { color: #b5a5ff; font-size: 11px; }
+
+@media (max-width: 980px) {
+  .bonny-spotlight-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .organiser-interest-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (max-width: 640px) {
+  .bonny-spotlight-grid,
+  .organiser-form-grid,
+  .organiser-interest-grid { grid-template-columns: 1fr; }
+  .bonny-promotion-cta,
+  .organiser-form-actions { align-items: stretch; flex-direction: column; }
+  .bonny-promotion-cta .button,
+  .organiser-form-actions .button { width: 100%; }
+  .organiser-form-section-title { grid-template-columns: 28px 38px minmax(0,1fr); gap: 8px; }
+  .organiser-form-section-title h2 { font-size: 15px; }
+  .admin-application-details-grid { min-width: 0; grid-template-columns: 1fr; }
+  .admin-application-links { grid-column: auto; }
+}
+
+.contact-grid {
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+}
+
+.event-card-image-note {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  right: 10px;
+  padding: 5px 8px;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 999px;
+  background: rgba(6,10,20,.75);
+  color: rgba(255,255,255,.9);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  backdrop-filter: blur(8px);
+}

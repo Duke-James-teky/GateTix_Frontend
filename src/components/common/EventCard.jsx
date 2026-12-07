@@ -9,8 +9,8 @@ import {
 } from "lucide-react";
 import {
   categoryLabel,
-  formatEventDate,
   formatEventDayPart,
+  formatDateRange,
   formatMoney,
   formatTime,
   isEventPast,
@@ -18,7 +18,6 @@ import {
 } from "../../utils/format";
 import { eventAlt, eventImage } from "../../utils/eventMedia";
 import { categoryIcon } from "../../utils/categories";
-
 
 export function EventCard({ event, featured = false, editorial = false }) {
   const Icon = categoryIcon(event.category);
@@ -29,6 +28,7 @@ export function EventCard({ event, featured = false, editorial = false }) {
   const soldOut = remaining !== null && remaining !== undefined && remaining <= 0;
   const image = eventImage(event, editorial ? 1600 : 900);
   const { day, month } = formatEventDayPart(event.starts_at);
+  const dateLabel = formatDateRange(event.starts_at, event.ends_at);
   const external = Boolean(event.is_external);
   const pastStatus = event.status === "cancelled" ? "Cancelled" : past ? "Past" : null;
 
@@ -51,6 +51,7 @@ export function EventCard({ event, featured = false, editorial = false }) {
       <div className="event-card-media">
         <img src={image.src} alt={eventAlt(event)} loading="lazy" />
         <span className="event-card-scrim" aria-hidden="true" />
+        {image.illustrative && <span className="event-card-image-note">Illustrative photo</span>}
 
         <span className="event-card-date">
           <strong>{day}</strong>
@@ -82,7 +83,7 @@ export function EventCard({ event, featured = false, editorial = false }) {
         <h3>{event.title}</h3>
         <div className="event-card-meta">
           <span>
-            <CalendarDays size={13} /> {formatEventDate(event.starts_at)}
+            <CalendarDays size={13} /> {dateLabel}
           </span>
           <span>{event.time_tbc ? "Time TBC" : formatTime(event.starts_at)}</span>
         </div>

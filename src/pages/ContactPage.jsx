@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Building2, Mail, MapPin, MessageSquare, Ticket } from "lucide-react";
+import { Building2, Mail, MapPin, MessageSquare, Ticket, Megaphone } from "lucide-react";
 import PageHeading from "../components/common/PageHeading";
 import usePageTitle from "../hooks/usePageTitle";
 
@@ -46,6 +46,28 @@ export default function ContactPage() {
           <Link className="button button-ghost" to="/organiser/apply">
             Start an application
           </Link>
+        </div>
+
+        <div className="panel contact-card" id="event-promotion">
+          <span className="feature-icon">
+            <Megaphone size={21} />
+          </span>
+          <h2>Feature your event</h2>
+          <p className="muted">
+            Give an upcoming event extra visibility on GateTix. Send the event name, date,
+            official poster and organiser contact. Our team will check the listing and confirm
+            available placement options and pricing before anything is booked or paid for.
+          </p>
+          {supportEmail ? (
+            <a
+              className="button button-ghost"
+              href={`mailto:${supportEmail}?subject=${encodeURIComponent("GateTix featured event placement")}`}
+            >
+              Request a featured placement
+            </a>
+          ) : (
+            <p className="muted">Featured placement enquiries will open when the GateTix support email is configured.</p>
+          )}
         </div>
 
         <div className="panel contact-card">

@@ -102,7 +102,10 @@ export function cityImage(city, width = 1200) {
  */
 export function eventImage(event, width = 1200) {
   if (event?.poster_url) {
-    return { src: event.poster_url, illustrative: false };
+    return {
+      src: event.poster_url,
+      illustrative: !event?.flyer_is_official,
+    };
   }
 
   // Remote listing photos supplied by the curator are real event/venue photos
