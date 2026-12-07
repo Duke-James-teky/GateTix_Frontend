@@ -94,6 +94,10 @@ export const eventService = {
       params: buildQuery(params),
     }),
   report: (eventId) => request({ method: "get", url: endpoints.events.report(eventId) }),
+  announcements: (eventId) =>
+    request({ method: "get", url: endpoints.events.announcements(eventId) }),
+  sendAnnouncement: (eventId, payload) =>
+    request({ method: "post", url: endpoints.events.announcements(eventId), data: payload }),
   checkIn: (eventId, code) =>
     request({ method: "post", url: endpoints.events.checkIn(eventId), data: { code } }),
   waitlist: (eventId, params) =>

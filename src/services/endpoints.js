@@ -50,6 +50,7 @@ export const endpoints = {
     galleryImage: (eventId, imageIndex) => `/events/${eventId}/gallery/${imageIndex}`,
     orders: (eventId) => `/events/${eventId}/orders`,
     report: (eventId) => `/events/${eventId}/report`,
+    announcements: (eventId) => `/events/${eventId}/announcements`,
     checkIn: (eventId) => `/events/${eventId}/check-in`,
     waitlist: (eventId) => `/events/${eventId}/waitlist`,
     series: (eventId) => `/events/${eventId}/series`,

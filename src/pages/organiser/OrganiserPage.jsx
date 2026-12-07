@@ -118,6 +118,14 @@ export default function OrganiserPage() {
   );
   const { data: eventReport, loading: reportLoading, reload: reloadReport } = useAsync(reportLoader, [selectedEventId]);
 
+  const announcementsLoader = useCallback(
+    () => selectedEventId ? eventService.announcements(selectedEventId) : Promise.resolve([]),
+    [selectedEventId],
+  );
+  const { data: announcementData, reload: reloadAnnouncements } = useAsync(announcementsLoader, [selectedEventId]);
+  const eventAnnouncements = Array.isArray(announcementData) ? announcementData : announcementData?.items || [];
+
+
   const promoterLinksLoader = useCallback(
     () => selectedEventId
       ? request({ method: "get", url: endpoints.promoters.eventLinks(selectedEventId) })
@@ -152,6 +160,8 @@ export default function OrganiserPage() {
     code: "",
   });
   const [creatingPromoterLink, setCreatingPromoterLink] = useState(false);
+  const [announcementDraft, setAnnouncementDraft] = useState({ title: "", body: "" });
+  const [sendingAnnouncement, setSendingAnnouncement] = useState(false);
 
   function addRegistrationField() {
     const label = registrationDraft.label.trim();
@@ -324,6 +334,24 @@ export default function OrganiserPage() {
       setError(readErrorMessage(err));
     } finally {
       setCreatingTier(false);
+    }
+  }
+
+  async function handleSendAnnouncement(event) {
+    event.preventDefault();
+    if (!selectedEventId) return;
+    setError("");
+    setSuccess("");
+    setSendingAnnouncement(true);
+    try {
+      const result = await eventService.sendAnnouncement(selectedEventId, announcementDraft);
+      setAnnouncementDraft({ title: "", body: "" });
+      setSuccess(`Announcement sent to ${result.recipient_count} registered account(s).`);
+      await reloadAnnouncements();
+    } catch (err) {
+      setError(readErrorMessage(err));
+    } finally {
+      setSendingAnnouncement(false);
     }
   }
 
@@ -864,6 +892,48 @@ export default function OrganiserPage() {
             <button type="button" className="button button-ghost button-small" onClick={() => { reloadReport(); reloadInsights(); }}>
               <RefreshCw size={14}/> Refresh report
             </button>
+          </div>
+
+          <div className="panel">
+            <h3>Communicate with registered attendees</h3>
+            <p className="muted">Send an in-app announcement to accounts with confirmed registrations or tickets for this event. Email broadcasts are not enabled here.</p>
+            <form className="form-grid" onSubmit={handleSendAnnouncement}>
+              <TextInput
+                label="Announcement title"
+                required
+                minLength={3}
+                maxLength={160}
+                value={announcementDraft.title}
+                onChange={(e) => setAnnouncementDraft({ ...announcementDraft, title: e.target.value })}
+              />
+              <TextareaInput
+                label="Message"
+                required
+                minLength={3}
+                rows={4}
+                value={announcementDraft.body}
+                onChange={(e) => setAnnouncementDraft({ ...announcementDraft, body: e.target.value })}
+              />
+              <button className="button button-primary button-small" type="submit" disabled={sendingAnnouncement}>
+                {sendingAnnouncement ? "Sending…" : "Send event announcement"}
+              </button>
+            </form>
+            <h4 style={{ marginTop: 20 }}>Announcement history</h4>
+            {eventAnnouncements.length === 0 ? (
+              <p className="muted">No announcements have been sent for this event yet.</p>
+            ) : (
+              <div className="notification-list">
+                {eventAnnouncements.map((announcement) => (
+                  <article className="notification-item" key={announcement.id}>
+                    <div>
+                      <strong>{announcement.title}</strong>
+                      <p className="muted">{announcement.body}</p>
+                      <small className="muted">{announcement.recipient_count} account(s) notified · {new Date(announcement.created_at).toLocaleString()}</small>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="panel">
