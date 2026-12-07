@@ -25,9 +25,49 @@ import PageHeading from "../../components/common/PageHeading";
 import EmptyState from "../../components/common/EmptyState";
 import Alert from "../../components/common/Alert";
 import { TextInput, TextareaInput, SelectInput } from "../../components/common/Field";
-import { formatEventDate, formatMoney, EVENT_CATEGORIES, formatMajorToMinor } from "../../utils/format";
+import { formatEventDate, formatMoney, EVENT_CATEGORIES, EVENT_TYPES, formatMajorToMinor } from "../../utils/format";
 import { eventImage } from "../../utils/eventMedia";
 import PosterUploader from "../../components/common/PosterUploader";
+
+const EMPTY_EVENT_FORM = {
+  title: "",
+  short_description: "",
+  description: "",
+  venue: "",
+  city: "",
+  category: "music",
+  event_type: "other",
+  subcategory: "",
+  currency: "NGN",
+  state: "Rivers",
+  event_format: "physical",
+  contact_name: "",
+  contact_email: "",
+  contact_phone: "",
+  highlights: "",
+  instructions: "",
+  registration_fields: [],
+  starts_at: "",
+  ends_at: "",
+  visibility: "public",
+};
+
+const REGISTRATION_FIELD_TYPES = [
+  ["short_text", "Short text"],
+  ["long_text", "Long text"],
+  ["email", "Email"],
+  ["phone", "Phone number"],
+  ["number", "Number"],
+  ["date", "Date"],
+  ["dropdown", "Dropdown"],
+  ["multiple_choice", "Multiple choice"],
+];
+
+function optionsForField(field) {
+  return ["dropdown", "multiple_choice"].includes(field.type)
+    ? (field.options || []).join("\\n")
+    : "";
+}
 
 export default function OrganiserPage() {
   usePageTitle("Organiser studio");
@@ -96,18 +136,13 @@ export default function OrganiserPage() {
   const { data: promoterPerformance, reload: reloadPromoterPerformance } = useAsync(promoterPerformanceLoader, [selectedEventId]);
 
   // Create event form state
-  const [createForm, setCreateForm] = useState({
-    title: "",
-    description: "",
-    venue: "",
-    city: "",
-    category: "music",
-    currency: "NGN",
-    state: "Rivers",
-    event_format: "physical",
-    starts_at: "",
-    ends_at: "",
-    visibility: "public",
+  const [createForm, setCreateForm] = useState(() => ({ ...EMPTY_EVENT_FORM }));
+  const [registrationDraft, setRegistrationDraft] = useState({
+    label: "",
+    type: "short_text",
+    required: false,
+    options: "",
+    help_text: "",
   });
   const [creating, setCreating] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -118,6 +153,72 @@ export default function OrganiserPage() {
   });
   const [creatingPromoterLink, setCreatingPromoterLink] = useState(false);
 
+  function addRegistrationField() {
+    const label = registrationDraft.label.trim();
+    if (label.length < 2) {
+      setError("Enter a question label with at least two characters.");
+      return;
+    }
+    const isChoice = ["dropdown", "multiple_choice"].includes(registrationDraft.type);
+    const options = isChoice
+      ? registrationDraft.options.split(/\\r?\\n/).map((item) => item.trim()).filter(Boolean)
+      : [];
+    if (isChoice && options.length < 2) {
+      setError("Choice questions need at least two options, one per line.");
+      return;
+    }
+
+    const base = label.toLowerCase().normalize("NFKD")
+      .replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+    const safeBase = /^[a-z]/.test(base) ? base : `field_${base || "question"}`;
+    let id = safeBase.slice(0, 50);
+    let suffix = 2;
+    while (createForm.registration_fields.some((field) => field.id === id)) {
+      id = `${safeBase.slice(0, 46)}_${suffix}`;
+      suffix += 1;
+    }
+
+    setCreateForm((current) => ({
+      ...current,
+      registration_fields: [...current.registration_fields, {
+        id,
+        label,
+        type: registrationDraft.type,
+        required: registrationDraft.required,
+        options,
+        ...(registrationDraft.help_text.trim() ? { help_text: registrationDraft.help_text.trim() } : {}),
+      }],
+    }));
+    setRegistrationDraft({ label: "", type: "short_text", required: false, options: "", help_text: "" });
+    setError("");
+  }
+
+  function updateRegistrationField(index, patch) {
+    setCreateForm((current) => ({
+      ...current,
+      registration_fields: current.registration_fields.map((field, fieldIndex) =>
+        fieldIndex === index ? { ...field, ...patch } : field
+      ),
+    }));
+  }
+
+  function moveRegistrationField(index, direction) {
+    setCreateForm((current) => {
+      const fields = [...current.registration_fields];
+      const target = index + direction;
+      if (target < 0 || target >= fields.length) return current;
+      [fields[index], fields[target]] = [fields[target], fields[index]];
+      return { ...current, registration_fields: fields };
+    });
+  }
+
+  function removeRegistrationField(index) {
+    setCreateForm((current) => ({
+      ...current,
+      registration_fields: current.registration_fields.filter((_, fieldIndex) => fieldIndex !== index),
+    }));
+  }
+
   async function handleCreate(event) {
     event.preventDefault();
     setError("");
@@ -126,12 +227,14 @@ export default function OrganiserPage() {
     try {
       const payload = {
         ...createForm,
+        highlights: createForm.highlights.split(/\\r?\\n/).map((item) => item.trim()).filter(Boolean),
         starts_at: new Date(createForm.starts_at).toISOString(),
         ends_at: new Date(createForm.ends_at).toISOString(),
       };
       const created = await eventService.create(payload);
       setSuccess(`Event "${created.title}" created as draft.`);
-      setCreateForm({ title: "", description: "", venue: "", city: "", category: "music", currency: "NGN", state: "Rivers", event_format: "physical", starts_at: "", ends_at: "", visibility: "public" });
+      setCreateForm({ ...EMPTY_EVENT_FORM });
+      setRegistrationDraft({ label: "", type: "short_text", required: false, options: "", help_text: "" });
       reloadEvents();
       setSelectedEventId(created.id);
       setTab("manage");
@@ -183,7 +286,9 @@ export default function OrganiserPage() {
   // Tier form
   const [tierForm, setTierForm] = useState({
     name: "",
-    price_minor: 0,
+    price_major: "0",
+    description: "",
+    benefits: "",
     quantity: 10,
     sales_start: "",
     sales_end: "",
@@ -199,16 +304,21 @@ export default function OrganiserPage() {
     setSuccess("");
     setCreatingTier(true);
     try {
+      const benefits = tierForm.benefits.split(/\\r?\\n/).map((item) => item.trim()).filter(Boolean);
+      const { price_major: priceMajor, benefits: _benefits, ...tierDetails } = tierForm;
+      const priceMinor = formatMajorToMinor(priceMajor, managedEvent.currency);
+      if (priceMinor === null) throw new Error("Enter a valid ticket price.");
       await tierService.create(selectedEventId, {
-        ...tierForm,
-        price_minor: formatMajorToMinor(tierForm.price_major, managedEvent.currency),
+        ...tierDetails,
+        price_minor: priceMinor,
+        benefits,
         quantity: Number(tierForm.quantity),
         max_per_order: Number(tierForm.max_per_order),
         sales_start: new Date(tierForm.sales_start).toISOString(),
         sales_end: new Date(tierForm.sales_end).toISOString(),
       });
       setSuccess("Tier added.");
-      setTierForm({ name: "", price_major: "0", quantity: 10, sales_start: "", sales_end: "", max_per_order: 5, is_active: true });
+      setTierForm({ name: "", price_major: "0", description: "", benefits: "", quantity: 10, sales_start: "", sales_end: "", max_per_order: 5, is_active: true });
       reloadManaged();
     } catch (err) {
       setError(readErrorMessage(err));
@@ -328,6 +438,31 @@ export default function OrganiserPage() {
     setSuccess("Event artwork removed.");
   }
 
+  async function handleGalleryUpload(file) {
+    if (!selectedEventId || !file) return;
+    setError("");
+    try {
+      await eventService.uploadGalleryImage(selectedEventId, file);
+      await Promise.all([reloadManaged(), reloadEvents()]);
+      setSuccess("Additional event image uploaded.");
+    } catch (err) {
+      setError(readErrorMessage(err));
+    }
+  }
+
+  async function handleGalleryRemove(index) {
+    if (!selectedEventId) return;
+    if (!window.confirm("Remove this additional event image?")) return;
+    setError("");
+    try {
+      await eventService.removeGalleryImage(selectedEventId, index);
+      await Promise.all([reloadManaged(), reloadEvents()]);
+      setSuccess("Additional event image removed.");
+    } catch (err) {
+      setError(readErrorMessage(err));
+    }
+  }
+
   if (!user) {
     return (
       <section className="container section">
@@ -445,31 +580,113 @@ export default function OrganiserPage() {
 
       {tab === "create" && (
         <form className="panel form-grid" onSubmit={handleCreate}>
-          <TextInput label="Title" required value={createForm.title} onChange={(e) => setCreateForm({ ...createForm, title: e.target.value })} />
-          <TextareaInput label="Description" required value={createForm.description} onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })} />
-          <TextInput label="Venue" required value={createForm.venue} onChange={(e) => setCreateForm({ ...createForm, venue: e.target.value })} />
-          <TextInput label="City" required value={createForm.city} onChange={(e) => setCreateForm({ ...createForm, city: e.target.value })} />
-          <TextInput label="State" value={createForm.state} onChange={(e) => setCreateForm({ ...createForm, state: e.target.value })} />
-          <SelectInput label="Format" value={createForm.event_format} onChange={(e) => setCreateForm({ ...createForm, event_format: e.target.value })}>
-            <option value="physical">In person</option>
-            <option value="online">Online</option>
-            <option value="hybrid">Hybrid</option>
+          <div className="admin-section-header" style={{ gridColumn: "1 / -1" }}>
+            <div><h2>Create your event</h2><p className="muted">Start with the event details. Your event will be saved as a draft until you publish it.</p></div>
+          </div>
+          <TextInput label="Event title" required maxLength={200} value={createForm.title} onChange={(e) => setCreateForm({ ...createForm, title: e.target.value })} />
+          <TextInput label="Short description" maxLength={280} value={createForm.short_description} onChange={(e) => setCreateForm({ ...createForm, short_description: e.target.value })} />
+          <TextareaInput label="Full event description" required rows={5} value={createForm.description} onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })} />
+          <SelectInput label="Event type" value={createForm.event_type} onChange={(e) => setCreateForm({ ...createForm, event_type: e.target.value })}>
+            {EVENT_TYPES.map((type) => <option value={type.value} key={type.value}>{type.label}</option>)}
           </SelectInput>
+          <TextInput label="Subcategory (optional)" maxLength={80} value={createForm.subcategory} onChange={(e) => setCreateForm({ ...createForm, subcategory: e.target.value })} />
           <SelectInput label="Category" value={createForm.category} onChange={(e) => setCreateForm({ ...createForm, category: e.target.value })}>
-            {EVENT_CATEGORIES.map((c) => (<option value={c.value} key={c.value}>{c.label}</option>))}
+            {EVENT_CATEGORIES.map((category) => <option value={category.value} key={category.value}>{category.label}</option>)}
           </SelectInput>
+          <SelectInput label="Format" value={createForm.event_format} onChange={(e) => setCreateForm({ ...createForm, event_format: e.target.value })}>
+            <option value="physical">In person</option><option value="online">Online</option><option value="hybrid">Hybrid</option>
+          </SelectInput>
+          <TextInput label="Venue" required maxLength={200} value={createForm.venue} onChange={(e) => setCreateForm({ ...createForm, venue: e.target.value })} />
+          <TextInput label="City" required maxLength={100} value={createForm.city} onChange={(e) => setCreateForm({ ...createForm, city: e.target.value })} />
+          <TextInput label="State" value={createForm.state} onChange={(e) => setCreateForm({ ...createForm, state: e.target.value })} />
           <SelectInput label="Currency" value={createForm.currency} onChange={(e) => setCreateForm({ ...createForm, currency: e.target.value })}>
-            <option value="NGN">NGN</option>
-            <option value="USD">USD</option>
-            <option value="GBP">GBP</option>
-            <option value="EUR">EUR</option>
+            <option value="NGN">NGN</option><option value="USD">USD</option><option value="GBP">GBP</option><option value="EUR">EUR</option>
           </SelectInput>
           <TextInput label="Starts at" type="datetime-local" required value={createForm.starts_at} onChange={(e) => setCreateForm({ ...createForm, starts_at: e.target.value })} />
           <TextInput label="Ends at" type="datetime-local" required value={createForm.ends_at} onChange={(e) => setCreateForm({ ...createForm, ends_at: e.target.value })} />
           <SelectInput label="Visibility" value={createForm.visibility} onChange={(e) => setCreateForm({ ...createForm, visibility: e.target.value })}>
-            <option value="public">Public</option>
-            <option value="unlisted">Unlisted</option>
+            <option value="public">Public</option><option value="unlisted">Unlisted link</option>
           </SelectInput>
+
+          <div className="panel" style={{ gridColumn: "1 / -1" }}>
+            <h3>Event contact and instructions</h3>
+            <div className="form-grid">
+              <TextInput label="Contact name" value={createForm.contact_name} onChange={(e) => setCreateForm({ ...createForm, contact_name: e.target.value })} />
+              <TextInput label="Contact email" type="email" value={createForm.contact_email} onChange={(e) => setCreateForm({ ...createForm, contact_email: e.target.value })} />
+              <TextInput label="Contact phone" type="tel" value={createForm.contact_phone} onChange={(e) => setCreateForm({ ...createForm, contact_phone: e.target.value })} />
+              <TextareaInput label="Highlights (one per line, up to 8)" rows={3} value={createForm.highlights} onChange={(e) => setCreateForm({ ...createForm, highlights: e.target.value })} />
+              <TextareaInput label="Important instructions" rows={4} value={createForm.instructions} onChange={(e) => setCreateForm({ ...createForm, instructions: e.target.value })} />
+            </div>
+          </div>
+
+          <div className="panel" style={{ gridColumn: "1 / -1" }}>
+            <div className="home-section-head">
+              <div><span className="section-kicker">OPTIONAL REGISTRATION FORM</span><h3>Attendee questions</h3></div>
+              <span className="muted">{createForm.registration_fields.length} / 20 questions</span>
+            </div>
+            <p className="muted">For free and paid events, collect the information you need from each ticket holder. A separate response is collected for every ticket.</p>
+            <div className="form-grid">
+              <TextInput label="Question or field label" value={registrationDraft.label} maxLength={100} onChange={(e) => setRegistrationDraft({ ...registrationDraft, label: e.target.value })} />
+              <SelectInput label="Field type" value={registrationDraft.type} onChange={(e) => setRegistrationDraft({ ...registrationDraft, type: e.target.value })}>
+                {REGISTRATION_FIELD_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </SelectInput>
+              {["dropdown", "multiple_choice"].includes(registrationDraft.type) && (
+                <TextareaInput label="Options (one per line)" rows={3} value={registrationDraft.options} onChange={(e) => setRegistrationDraft({ ...registrationDraft, options: e.target.value })} />
+              )}
+              <TextInput label="Helper text (optional)" maxLength={180} value={registrationDraft.help_text} onChange={(e) => setRegistrationDraft({ ...registrationDraft, help_text: e.target.value })} />
+              <label className="checkbox-row">
+                <input type="checkbox" checked={registrationDraft.required} onChange={(e) => setRegistrationDraft({ ...registrationDraft, required: e.target.checked })} />
+                Required question
+              </label>
+              <button type="button" className="button button-ghost button-small" onClick={addRegistrationField} disabled={createForm.registration_fields.length >= 20}>
+                <Plus size={14} /> Add question
+              </button>
+            </div>
+            {createForm.registration_fields.length > 0 && (
+              <div className="form-grid" style={{ marginTop: 18 }}>
+                <h4>Form questions — edit, reorder or remove</h4>
+                {createForm.registration_fields.map((field, index) => (
+                  <article className="panel" key={field.id}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 10, alignItems: "center" }}>
+                      <strong>Question {index + 1}</strong>
+                      <div style={{ display: "flex", gap: 6 }}>
+                        <button type="button" className="button button-ghost button-small" aria-label="Move question up" disabled={index === 0} onClick={() => moveRegistrationField(index, -1)}>↑</button>
+                        <button type="button" className="button button-ghost button-small" aria-label="Move question down" disabled={index === createForm.registration_fields.length - 1} onClick={() => moveRegistrationField(index, 1)}>↓</button>
+                        <button type="button" className="button button-ghost button-small" onClick={() => removeRegistrationField(index)}>Remove</button>
+                      </div>
+                    </div>
+                    <div className="form-grid">
+                      <TextInput label="Label" value={field.label} onChange={(e) => updateRegistrationField(index, { label: e.target.value })} />
+                      <SelectInput label="Type" value={field.type} onChange={(e) => updateRegistrationField(index, { type: e.target.value, options: ["dropdown", "multiple_choice"].includes(e.target.value) ? field.options : [] })}>
+                        {REGISTRATION_FIELD_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                      </SelectInput>
+                      {["dropdown", "multiple_choice"].includes(field.type) && (
+                        <TextareaInput label="Options (one per line)" rows={3} value={optionsForField(field)} onChange={(e) => updateRegistrationField(index, { options: e.target.value.split(/\\r?\\n/).map((item) => item.trim()).filter(Boolean) })} />
+                      )}
+                      <TextInput label="Helper text" value={field.help_text || ""} onChange={(e) => updateRegistrationField(index, { help_text: e.target.value })} />
+                      <label className="checkbox-row">
+                        <input type="checkbox" checked={field.required} onChange={(e) => updateRegistrationField(index, { required: e.target.checked })} />
+                        Required
+                      </label>
+                    </div>
+                    <small className="muted">Field ID: {field.id}</small>
+                  </article>
+                ))}
+                <div className="panel">
+                  <h4>Registration form preview</h4>
+                  {createForm.registration_fields.map((field) => (
+                    <div key={field.id} style={{ padding: "10px 0", borderBottom: "1px solid var(--border)" }}>
+                      <strong>{field.label}{field.required ? " *" : ""}</strong>
+                      <p className="muted" style={{ margin: "3px 0" }}>{field.type.replace(/_/g, " ")}{field.options?.length ? ` · ${field.options.join(", ")}` : ""}</p>
+                      {field.help_text && <small className="muted">{field.help_text}</small>}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <p className="muted" style={{ gridColumn: "1 / -1" }}>Your event will be saved as a draft. Add a poster, ticket types or free registration pass, review the event page, then publish when ready.</p>
           <button className="button button-primary" type="submit" disabled={creating}>
             {creating ? "Creating…" : (<><Plus size={17} /> Create draft event</>)}
           </button>
@@ -538,6 +755,27 @@ export default function OrganiserPage() {
               onUpload={handlePoster}
               onRemove={handleRemovePoster}
             />
+            <div className="panel" style={{ marginTop: 14 }}>
+              <h4>Additional event photos ({(managedEvent.gallery_urls || []).length}/3)</h4>
+              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+                {(managedEvent.gallery_urls || []).map((url, index) => (
+                  <div key={url} style={{ width: 120 }}>
+                    <img src={url} alt={`Event gallery ${index + 1}`} style={{ width: "100%", height: 78, objectFit: "cover", borderRadius: 8 }} />
+                    <button type="button" className="button button-ghost button-small" onClick={() => handleGalleryRemove(index)}>Remove</button>
+                  </div>
+                ))}
+              </div>
+              {(managedEvent.gallery_urls || []).length < 3 && (
+                <label className="field">
+                  <span>Add photo (JPEG, PNG or WebP)</span>
+                  <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) handleGalleryUpload(file);
+                    event.target.value = "";
+                  }} />
+                </label>
+              )}
+            </div>
             <div className="studio-actions">
               <Link to={`/events/${managedEvent.id}`} className="button button-ghost button-small">
                 <Eye size={15} /> View public page
@@ -586,6 +824,8 @@ export default function OrganiserPage() {
             <h4 style={{ marginTop: 16 }}>Add a tier</h4>
             <form className="form-grid" onSubmit={handleCreateTier}>
               <TextInput label="Name" required value={tierForm.name} onChange={(e) => setTierForm({ ...tierForm, name: e.target.value })} />
+              <TextareaInput label="Ticket description" rows={2} value={tierForm.description} onChange={(e) => setTierForm({ ...tierForm, description: e.target.value })} />
+              <TextareaInput label="Benefits (one per line)" rows={3} value={tierForm.benefits} onChange={(e) => setTierForm({ ...tierForm, benefits: e.target.value })} />
               <TextInput label={`Ticket price in ${managedEvent.currency} (enter 0 for free)`} type="number" min="0" step="0.01" required value={tierForm.price_major} onChange={(e) => setTierForm({ ...tierForm, price_major: e.target.value })} />
               <TextInput label="Quantity" type="number" required value={tierForm.quantity} onChange={(e) => setTierForm({ ...tierForm, quantity: e.target.value })} />
               <TextInput label="Max per order" type="number" required value={tierForm.max_per_order} onChange={(e) => setTierForm({ ...tierForm, max_per_order: e.target.value })} />
