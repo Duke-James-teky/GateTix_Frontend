@@ -21,7 +21,11 @@ export default function VerifyEmailPage() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState(
+    location.state?.emailSent === false
+      ? "Your account was created, but GateTix could not send the verification email. Use “Send a new code” below to try again."
+      : "",
+  );
   const [cooldown, setCooldown] = useState(0);
   const attemptedLink = useRef(false);
 

@@ -28,6 +28,7 @@ export default function ResetPasswordPage() {
   const [confirmation, setConfirmation] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [confirmationEmailSent, setConfirmationEmailSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const passwordProblem = useMemo(() => {
@@ -51,7 +52,8 @@ export default function ResetPasswordPage() {
     setSubmitting(true);
 
     try {
-      await authService.resetPassword({ token, new_password: password });
+      const result = await authService.resetPassword({ token, new_password: password });
+      setConfirmationEmailSent(result.confirmation_email_sent === true);
       setSuccess(true);
     } catch (err) {
       setError(readErrorMessage(err));
@@ -65,7 +67,7 @@ export default function ResetPasswordPage() {
       <AuthLayout
         eyebrow="Reset password"
         title="This link is incomplete"
-        subtitle="Reset links expire after 10 minutes and can only be used once. Ask for a new one any time — it replaces the old link immediately."
+        subtitle="Reset links expire after 30 minutes and can only be used once. Requesting another link does not immediately cancel earlier unexpired links."
       >
         <Alert tone="error">
           This password reset link is missing its token. Request a new email and
@@ -93,9 +95,15 @@ export default function ResetPasswordPage() {
         <div className="auth-success-mark" aria-hidden="true">
           <CheckCircle2 size={26} />
         </div>
-        <Alert tone="success">
-          Sign in with your new password. A confirmation email is on its way.
-        </Alert>
+        {confirmationEmailSent ? (
+          <Alert tone="success">
+            Your password has been changed, and the email provider accepted the confirmation message. Check your inbox and spam folder.
+          </Alert>
+        ) : (
+          <Alert tone="info">
+            Your password has been changed, but GateTix could not send the confirmation email. You can still sign in with your new password.
+          </Alert>
+        )}
         <Link className="button button-primary button-full" to="/login">
           Go to log in
         </Link>

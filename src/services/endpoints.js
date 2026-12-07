@@ -114,6 +114,8 @@ export const endpoints = {
     checkinDevices: "/admin/checkin-devices",
     updateCheckinDevice: (deviceId) => `/admin/checkin-devices/${deviceId}`,
     sessions: "/admin/sessions",
+    emailStatus: "/admin/email/status",
+    emailTest: "/admin/email/test",
     revokeUserSessions: (userId) => `/admin/users/${userId}/revoke-sessions`,
   },
   adminSubscriptions: {

@@ -50,10 +50,15 @@ export default function RegisterPage() {
     setSubmitting(true);
 
     try {
-      await register({ name, email, password });
+      const registration = await register({ name, email, password });
       navigate(
         `/verify-email?email=${encodeURIComponent(email)}`,
-        { state: { justRegistered: true } },
+        {
+          state: {
+            justRegistered: true,
+            emailSent: registration.email_sent !== false,
+          },
+        },
       );
     } catch (err) {
       setError(readErrorMessage(err));
