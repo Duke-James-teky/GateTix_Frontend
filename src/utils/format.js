@@ -218,6 +218,23 @@ export const EVENT_CATEGORIES = [
   { value: "education", label: "Education (legacy)", icon: "GraduationCap" },
 ];
 
+export const EVENT_TYPES = [
+  { value: "concerts_music", label: "Concerts and Music Events" },
+  { value: "festivals_carnivals", label: "Festivals and Carnivals" },
+  { value: "conferences_summits", label: "Conferences and Summits" },
+  { value: "workshops_training", label: "Workshops and Training" },
+  { value: "seminars_education", label: "Seminars and Educational Programmes" },
+  { value: "parties_social", label: "Parties and Social Gatherings" },
+  { value: "sports_competitions", label: "Sports and Competitions" },
+  { value: "religious_programmes", label: "Religious Programmes" },
+  { value: "networking_business", label: "Networking and Business Events" },
+  { value: "exhibitions_trade_fairs", label: "Exhibitions and Trade Fairs" },
+  { value: "community_charity", label: "Community and Charity Events" },
+  { value: "entertainment_cultural", label: "Entertainment and Cultural Events" },
+  { value: "school_campus", label: "School and Campus Events" },
+  { value: "other", label: "Other" },
+];
+
 export function categoryLabel(value) {
   const found = EVENT_CATEGORIES.find((item) => item.value === String(value).toLowerCase());
   return found ? found.label : statusLabel(value);

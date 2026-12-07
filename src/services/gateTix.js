@@ -75,6 +75,18 @@ export const eventService = {
   },
   removePoster: (eventId) =>
     request({ method: "delete", url: endpoints.events.poster(eventId) }),
+  uploadGalleryImage: (eventId, file) => {
+    const form = new FormData();
+    form.append("file", file);
+    return request({
+      method: "post",
+      url: endpoints.events.gallery(eventId),
+      data: form,
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+  },
+  removeGalleryImage: (eventId, imageIndex) =>
+    request({ method: "delete", url: endpoints.events.galleryImage(eventId, imageIndex) }),
   orders: (eventId, params) =>
     request({
       method: "get",
