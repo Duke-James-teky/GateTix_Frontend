@@ -450,7 +450,7 @@ export default function OrganiserPage() {
     try {
       const result = await eventService.sendAnnouncement(selectedEventId, announcementDraft);
       setAnnouncementDraft({ title: "", body: "" });
-      setSuccess(`Announcement sent to ${result.recipient_count} registered account(s).`);
+      setSuccess(`Announcement sent to ${result.recipient_count} registered account(s); ${result.email_recipient_count || 0} opted-in email(s) queued.`);
       await reloadAnnouncements();
     } catch (err) {
       setError(readErrorMessage(err));
@@ -1031,7 +1031,7 @@ export default function OrganiserPage() {
 
           <div className="panel">
             <h3>Communicate with registered attendees</h3>
-            <p className="muted">Send an in-app announcement to accounts with confirmed registrations or tickets for this event. Email broadcasts are not enabled here.</p>
+            <p className="muted">Send an in-app announcement to all confirmed registrants. Email updates are queued only for attendees who have opted in through their account Settings.</p>
             <form className="form-grid" onSubmit={handleSendAnnouncement}>
               <TextInput
                 label="Announcement title"
@@ -1063,7 +1063,7 @@ export default function OrganiserPage() {
                     <div>
                       <strong>{announcement.title}</strong>
                       <p className="muted">{announcement.body}</p>
-                      <small className="muted">{announcement.recipient_count} account(s) notified · {new Date(announcement.created_at).toLocaleString()}</small>
+                      <small className="muted">{announcement.recipient_count} account(s) notified · {announcement.email_recipient_count || 0} opted-in email(s) queued · {new Date(announcement.created_at).toLocaleString()}</small>
                     </div>
                   </article>
                 ))}
