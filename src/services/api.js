@@ -6,10 +6,17 @@ export const API_BASE_URL = (
   configuredApiBaseUrl || "http://localhost:8000/api/v1"
 ).replace(/\/+$/, "");
 
-// Access tokens stay in memory. On a page reload, AuthProvider uses the
-// HttpOnly refresh cookie to obtain a fresh access token; JavaScript never
-// persists the bearer token in localStorage.
+// Keep the short-lived access token for this browser tab only. The
+// HttpOnly refresh cookie renews it when necessary; sessionStorage avoids
+// persisting bearer credentials across browser restarts.
+const TOKEN_KEY = "gatetix.access_token";
 let accessToken = null;
+
+try {
+  accessToken = window.sessionStorage.getItem(TOKEN_KEY);
+} catch {
+  accessToken = null;
+}
 
 export function getAccessToken() {
   return accessToken;
@@ -17,6 +24,12 @@ export function getAccessToken() {
 
 export function setAccessToken(token) {
   accessToken = token || null;
+  try {
+    if (token) window.sessionStorage.setItem(TOKEN_KEY, token);
+    else window.sessionStorage.removeItem(TOKEN_KEY);
+  } catch {
+    /* storage can be unavailable in private mode */
+  }
 }
 
 export function clearAccessToken() {
