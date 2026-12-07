@@ -25,7 +25,7 @@ import PageHeading from "../../components/common/PageHeading";
 import EmptyState from "../../components/common/EmptyState";
 import Alert from "../../components/common/Alert";
 import { TextInput, TextareaInput, SelectInput } from "../../components/common/Field";
-import { formatEventDate, formatMoney, EVENT_CATEGORIES, EVENT_TYPES, formatMajorToMinor } from "../../utils/format";
+import { formatEventDate, formatMoney, EVENT_CATEGORIES, EVENT_TYPES, formatMajorToMinor, minorToMajorInput } from "../../utils/format";
 import { eventImage } from "../../utils/eventMedia";
 import PosterUploader from "../../components/common/PosterUploader";
 
@@ -67,6 +67,14 @@ function optionsForField(field) {
   return ["dropdown", "multiple_choice"].includes(field.type)
     ? (field.options || []).join("\\n")
     : "";
+}
+
+function toLocalDateTimeInput(value) {
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+  return date.toISOString().slice(0, 16);
 }
 
 export default function OrganiserPage() {
@@ -153,6 +161,7 @@ export default function OrganiserPage() {
     help_text: "",
   });
   const [creating, setCreating] = useState(false);
+  const [editingEvent, setEditingEvent] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [promoterDraft, setPromoterDraft] = useState({
     promoter_id: "",
@@ -255,6 +264,50 @@ export default function OrganiserPage() {
     }
   }
 
+  function beginEventEdit() {
+    if (!managedEvent) return;
+    setError("");
+    setSuccess("");
+    setCreateForm({
+      ...EMPTY_EVENT_FORM,
+      ...managedEvent,
+      highlights: (managedEvent.highlights || []).join("\n"),
+      registration_fields: (managedEvent.registration_fields || []).map((field) => ({
+        ...field,
+        options: field.options || [],
+      })),
+      starts_at: toLocalDateTimeInput(managedEvent.starts_at),
+      ends_at: toLocalDateTimeInput(managedEvent.ends_at),
+    });
+    setEditingEvent(true);
+    setTab("create");
+  }
+
+  async function handleSaveEvent(event) {
+    event.preventDefault();
+    if (!selectedEventId) return;
+    setError("");
+    setSuccess("");
+    setCreating(true);
+    try {
+      const payload = {
+        ...createForm,
+        highlights: createForm.highlights.split(/\\r?\\n/).map((item) => item.trim()).filter(Boolean),
+        starts_at: new Date(createForm.starts_at).toISOString(),
+        ends_at: new Date(createForm.ends_at).toISOString(),
+      };
+      const updated = await eventService.update(selectedEventId, payload);
+      setEditingEvent(false);
+      setSuccess(`Event "${updated.title}" updated successfully.`);
+      setTab("manage");
+      await Promise.all([reloadEvents(), reloadManaged(), reloadInsights()]);
+    } catch (err) {
+      setError(readErrorMessage(err));
+    } finally {
+      setCreating(false);
+    }
+  }
+
   async function handlePublish() {
     if (!selectedEventId) return;
     try {
@@ -306,6 +359,56 @@ export default function OrganiserPage() {
     is_active: true,
   });
   const [creatingTier, setCreatingTier] = useState(false);
+  const [editingTierId, setEditingTierId] = useState(null);
+  const [tierEditForm, setTierEditForm] = useState(null);
+  const [savingTierEdit, setSavingTierEdit] = useState(false);
+
+  function beginTierEdit(tier) {
+    setError("");
+    setTierEditForm({
+      name: tier.name,
+      price_major: minorToMajorInput(tier.price_minor, managedEvent.currency),
+      description: tier.description || "",
+      benefits: (tier.benefits || []).join("\\n"),
+      quantity: String(tier.quantity),
+      sales_start: toLocalDateTimeInput(tier.sales_start),
+      sales_end: toLocalDateTimeInput(tier.sales_end),
+      max_per_order: String(tier.max_per_order),
+      is_active: Boolean(tier.is_active),
+    });
+    setEditingTierId(tier.id);
+  }
+
+  async function handleUpdateTier(event) {
+    event.preventDefault();
+    if (!editingTierId || !tierEditForm) return;
+    setError("");
+    setSuccess("");
+    setSavingTierEdit(true);
+    try {
+      const priceMinor = formatMajorToMinor(tierEditForm.price_major, managedEvent.currency);
+      if (priceMinor === null) throw new Error("Enter a valid ticket price.");
+      await tierService.update(editingTierId, {
+        name: tierEditForm.name,
+        description: tierEditForm.description,
+        benefits: tierEditForm.benefits.split(/\\r?\\n/).map((item) => item.trim()).filter(Boolean),
+        price_minor: priceMinor,
+        quantity: Number(tierEditForm.quantity),
+        max_per_order: Number(tierEditForm.max_per_order),
+        sales_start: new Date(tierEditForm.sales_start).toISOString(),
+        sales_end: new Date(tierEditForm.sales_end).toISOString(),
+        is_active: tierEditForm.is_active,
+      });
+      setEditingTierId(null);
+      setTierEditForm(null);
+      setSuccess("Ticket tier updated.");
+      await reloadManaged();
+    } catch (err) {
+      setError(readErrorMessage(err));
+    } finally {
+      setSavingTierEdit(false);
+    }
+  }
 
   async function handleCreateTier(event) {
     event.preventDefault();
@@ -554,7 +657,7 @@ export default function OrganiserPage() {
 
       <div className="tab-row">
         <button type="button" className={`tab ${tab === "events" ? "is-active" : ""}`} onClick={() => setTab("events")}>My events</button>
-        <button type="button" className={`tab ${tab === "create" ? "is-active" : ""}`} onClick={() => setTab("create")}>Create event</button>
+        <button type="button" className={`tab ${tab === "create" ? "is-active" : ""}`} onClick={() => { setEditingEvent(false); setTab("create"); }}>Create event</button>
         <button type="button" className={`tab ${tab === "manage" ? "is-active" : ""}`} onClick={() => setTab("manage")} disabled={!selectedEventId}>Manage</button>
         <button type="button" className={`tab ${tab === "analytics" ? "is-active" : ""}`} onClick={() => setTab("analytics")}>Analytics</button>
       </div>
@@ -609,9 +712,9 @@ export default function OrganiserPage() {
       )}
 
       {tab === "create" && (
-        <form className="panel form-grid" onSubmit={handleCreate}>
+        <form className="panel form-grid" onSubmit={editingEvent ? handleSaveEvent : handleCreate}>
           <div className="admin-section-header" style={{ gridColumn: "1 / -1" }}>
-            <div><h2>Create your event</h2><p className="muted">Start with the event details. Your event will be saved as a draft until you publish it.</p></div>
+            <div><h2>{editingEvent ? "Edit your event" : "Create your event"}</h2><p className="muted">{editingEvent ? "Update the event information and registration form. Existing tickets and registrations are preserved." : "Start with the event details. Your event will be saved as a draft until you publish it."}</p></div>
           </div>
           <TextInput label="Event title" required maxLength={200} value={createForm.title} onChange={(e) => setCreateForm({ ...createForm, title: e.target.value })} />
           <TextInput label="Short description" maxLength={280} value={createForm.short_description} onChange={(e) => setCreateForm({ ...createForm, short_description: e.target.value })} />
@@ -716,10 +819,11 @@ export default function OrganiserPage() {
             )}
           </div>
 
-          <p className="muted" style={{ gridColumn: "1 / -1" }}>Your event will be saved as a draft. Add a poster, ticket types or free registration pass, review the event page, then publish when ready.</p>
+          <p className="muted" style={{ gridColumn: "1 / -1" }}>{editingEvent ? "Saving these changes will not publish or unpublish your event." : "Your event will be saved as a draft. Add a poster, ticket types or free registration pass, review the event page, then publish when ready."}</p>
           <button className="button button-primary" type="submit" disabled={creating}>
-            {creating ? "Creating…" : (<><Plus size={17} /> Create draft event</>)}
+            {creating ? (editingEvent ? "Saving…" : "Creating…") : (editingEvent ? "Save event changes" : <><Plus size={17} /> Create draft event</>)}
           </button>
+          {editingEvent && <button type="button" className="button button-ghost" onClick={() => { setEditingEvent(false); setTab("manage"); }}>Cancel editing</button>}
         </form>
       )}
 
@@ -780,6 +884,9 @@ export default function OrganiserPage() {
             <h3>{managedEvent.title}</h3>
             <p className="muted">{managedEvent.venue}, {managedEvent.city}</p>
             <p>Status: <span className={`badge badge-${managedEvent.status}`}>{managedEvent.status}</span></p>
+            <button type="button" className="button button-ghost button-small" onClick={beginEventEdit}>
+              Edit event details and registration form
+            </button>
             <PosterUploader
               imageUrl={managedEvent.poster_url}
               onUpload={handlePoster}
@@ -836,7 +943,8 @@ export default function OrganiserPage() {
             {(managedEvent.tiers || []).length === 0 && <p className="muted">No tiers yet. Add one below.</p>}
             <div className="tier-list">
               {(managedEvent.tiers || []).map((tier) => (
-                <div key={tier.id} className="tier-row">
+                <div key={tier.id} className="form-grid">
+                  <div className="tier-row">
                   <div className="tier-info">
                     <div className="tier-name-row">
                       <Ticket size={16} />
@@ -851,8 +959,29 @@ export default function OrganiserPage() {
                         {tier.benefits.map((benefit) => <li key={benefit}>{benefit}</li>)}
                       </ul>
                     )}
-                    <p className="tier-meta">{tier.remaining} of {tier.quantity} left · max {tier.max_per_order} per order</p>
+                    <p className="tier-meta">{tier.remaining} of {tier.quantity} left · max {tier.max_per_order} per order · {tier.is_active ? "Active" : "Inactive"}</p>
                   </div>
+                  <button type="button" className="button button-ghost button-small" onClick={() => beginTierEdit(tier)}>Edit tier</button>
+                </div>
+                  {editingTierId === tier.id && tierEditForm && (
+                    <form className="panel form-grid" onSubmit={handleUpdateTier}>
+                      <h4 style={{ gridColumn: "1 / -1", margin: 0 }}>Edit {tier.name}</h4>
+                      <TextInput label="Ticket name" required value={tierEditForm.name} onChange={(e) => setTierEditForm({ ...tierEditForm, name: e.target.value })} />
+                      <TextareaInput label="Description" rows={2} value={tierEditForm.description} onChange={(e) => setTierEditForm({ ...tierEditForm, description: e.target.value })} />
+                      <TextareaInput label="Benefits (one per line)" rows={3} value={tierEditForm.benefits} onChange={(e) => setTierEditForm({ ...tierEditForm, benefits: e.target.value })} />
+                      <TextInput label={`Price in ${managedEvent.currency}`} type="number" min="0" step="0.01" required value={tierEditForm.price_major} onChange={(e) => setTierEditForm({ ...tierEditForm, price_major: e.target.value })} />
+                      <TextInput label="Total quantity" type="number" min={tier.sold + tier.reserved} required value={tierEditForm.quantity} onChange={(e) => setTierEditForm({ ...tierEditForm, quantity: e.target.value })} />
+                      <TextInput label="Maximum per order" type="number" min="1" required value={tierEditForm.max_per_order} onChange={(e) => setTierEditForm({ ...tierEditForm, max_per_order: e.target.value })} />
+                      <TextInput label="Sales start" type="datetime-local" required value={tierEditForm.sales_start} onChange={(e) => setTierEditForm({ ...tierEditForm, sales_start: e.target.value })} />
+                      <TextInput label="Sales end" type="datetime-local" required value={tierEditForm.sales_end} onChange={(e) => setTierEditForm({ ...tierEditForm, sales_end: e.target.value })} />
+                      <label className="checkbox-row"><input type="checkbox" checked={tierEditForm.is_active} onChange={(e) => setTierEditForm({ ...tierEditForm, is_active: e.target.checked })}/> Active for new reservations</label>
+                      <div className="studio-actions">
+                        <button type="button" className="button button-ghost button-small" onClick={() => { setEditingTierId(null); setTierEditForm(null); }}>Cancel</button>
+                        <button className="button button-primary button-small" type="submit" disabled={savingTierEdit}>{savingTierEdit ? "Saving…" : "Save tier changes"}</button>
+                      </div>
+                      <p className="muted" style={{ gridColumn: "1 / -1" }}>Prices cannot be changed after tickets have been sold or reserved. Capacity cannot be reduced below the number already sold or reserved.</p>
+                    </form>
+                  )}
                 </div>
               ))}
             </div>
