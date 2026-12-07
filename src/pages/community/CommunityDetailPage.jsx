@@ -107,6 +107,38 @@ export default function CommunityDetailPage() {
     }
   }
 
+  async function handleChangeMemberRole(memberId, role) {
+    setError("");
+    setSuccess("");
+    try {
+      await request({
+        method: "patch",
+        url: endpoints.community.memberRole(communityId, memberId),
+        data: { role },
+      });
+      setSuccess("Community member role updated.");
+      await Promise.all([reloadMembers(), reloadMembership()]);
+    } catch (err) {
+      setError(readErrorMessage(err));
+    }
+  }
+
+  async function handleRemoveMember(member) {
+    if (!window.confirm(`Remove account #${member.user_id} from this community?`)) return;
+    setError("");
+    setSuccess("");
+    try {
+      await request({
+        method: "delete",
+        url: endpoints.community.removeMember(communityId, member.id),
+      });
+      setSuccess("Community member removed.");
+      await Promise.all([reloadMembers(), reloadMembership()]);
+    } catch (err) {
+      setError(readErrorMessage(err));
+    }
+  }
+
   async function handleAddEvent(event) {
     event.preventDefault();
     setError("");
@@ -177,6 +209,47 @@ export default function CommunityDetailPage() {
               </form>
             )}
           </div>
+        </section>
+      )}
+
+      {isCommunityAdmin && (
+        <section className="panel" style={{ marginBottom: 24 }}>
+          <div className="home-section-head">
+            <div><span className="section-kicker">COMMUNITY TEAM</span><h2>Members & permissions</h2></div>
+            <span className="muted">{memberList.length} active members</span>
+          </div>
+          {memberList.length === 0 ? (
+            <EmptyState title="No active members yet" description="When people accept invitations or join your public community, they will appear here." />
+          ) : (
+            <div className="notification-list">
+              {memberList.map((member) => (
+                <article className="notification-item" key={member.id}>
+                  <div>
+                    <strong>GateTix account #{member.user_id}</strong>
+                    <p className="muted">{member.role === "admin" ? "Community administrator" : "Member"} · Joined {member.created_at ? new Date(member.created_at).toLocaleDateString() : "date unavailable"}</p>
+                  </div>
+                  {(isOwner || myMembership?.role === "admin") && (
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                      <select
+                        aria-label={`Role for account ${member.user_id}`}
+                        value={member.role}
+                        onChange={(event) => handleChangeMemberRole(member.id, event.target.value)}
+                        disabled={user?.id === member.user_id}
+                      >
+                        <option value="member">Member</option>
+                        <option value="admin">Community admin</option>
+                      </select>
+                      {user?.id !== member.user_id && (
+                        <button type="button" className="button button-ghost button-small" onClick={() => handleRemoveMember(member)}>
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </article>
+              ))}
+            </div>
+          )}
         </section>
       )}
 
