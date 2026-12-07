@@ -13,6 +13,7 @@ export default function CheckoutPage() {
   const { orderId } = useParams();
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
+  const simulatedPayments = import.meta.env.VITE_PAYMENT_MODE === "simulated";
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState("");
 
@@ -27,6 +28,11 @@ export default function CheckoutPage() {
     setError("");
     setPaying(true);
     try {
+      if (simulatedPayments) {
+        await orderService.simulatePayment(orderId);
+        navigate("/my-tickets?order=" + orderId);
+        return;
+      }
       const payment = await orderService.startPayment(orderId);
       if (payment?.authorization_url) {
         window.sessionStorage.setItem("gatetix.pending_order", String(orderId));
@@ -77,7 +83,7 @@ export default function CheckoutPage() {
 
   return (
     <section className="container section checkout-wrap">
-      <PageHeading eyebrow="CHECKOUT" title="Complete your payment" description="You'll be redirected to Paystack to pay securely." />
+      <PageHeading eyebrow="CHECKOUT" title={simulatedPayments ? "Complete demo checkout" : "Complete your payment"} description={simulatedPayments ? "Local development only. This confirms a simulated payment and does not move money." : "You will be redirected to the Paystack test checkout."} />
 
       <div className="checkout-card">
         <div className="checkout-row">
@@ -93,9 +99,30 @@ export default function CheckoutPage() {
           <strong>{order.tier_name} × {order.quantity}</strong>
         </div>
         <div className="checkout-row">
-          <span className="muted">Total</span>
-          <strong className="checkout-total">{formatMoney(order.total_minor, order.currency)}</strong>
+          <span className="muted">Ticket subtotal</span>
+          <strong>{formatMoney(order.total_minor, order.currency)}</strong>
         </div>
+        {(
+          <div className="checkout-row">
+            <span className="muted">GateTix service fee</span>
+            <strong>{formatMoney(order.service_fee_minor, order.currency)}</strong>
+          </div>
+        )}
+        {(
+          <div className="checkout-row">
+            <span className="muted">Payment processing fee (estimated)</span>
+            <strong>{formatMoney(order.processing_fee_minor, order.currency)}</strong>
+          </div>
+        )}
+        <div className="checkout-row">
+          <span className="muted">Total due</span>
+          <strong className="checkout-total">
+            {formatMoney(order.buyer_total_minor ?? order.total_minor, order.currency)}
+          </strong>
+        </div>
+        <p className="muted checkout-note">
+          The fee breakdown is calculated by GateTix and fixed for this order before you continue to payment.
+        </p>
 
         {error && <Alert tone="error">{error}</Alert>}
 
@@ -104,7 +131,7 @@ export default function CheckoutPage() {
             ? "Already paid"
             : paying
               ? "Redirecting…"
-              : (<><CreditCard size={17} /> Pay with Paystack</>)}
+              : (<><CreditCard size={17} /> {simulatedPayments ? "Confirm demo payment" : "Pay with Paystack"}</>)}
         </button>
 
         <p className="muted checkout-note">

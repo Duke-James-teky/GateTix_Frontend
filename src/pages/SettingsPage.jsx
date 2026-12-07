@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Bell, KeyRound, LogOut, ShieldAlert, User } from "lucide-react";
 import usePageTitle from "../hooks/usePageTitle";
@@ -12,10 +12,37 @@ export default function SettingsPage() {
   const navigate = useNavigate();
   const [passwords, setPasswords] = useState({ current: "", next: "", confirm: "" });
   const [saving, setSaving] = useState(false);
+  const [eventEmailUpdates, setEventEmailUpdates] = useState(Boolean(user?.event_email_updates));
+  const [savingEmailPreference, setSavingEmailPreference] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [deactivatePassword, setDeactivatePassword] = useState("");
   const [deactivating, setDeactivating] = useState(false);
+
+  useEffect(() => {
+    setEventEmailUpdates(Boolean(user?.event_email_updates));
+  }, [user?.event_email_updates]);
+
+  async function handleEventEmailPreferenceChange(event) {
+    const enabled = event.target.checked;
+    setError("");
+    setSuccess("");
+    setSavingEmailPreference(true);
+    try {
+      const updated = await userService.update({ event_email_updates: enabled });
+      setEventEmailUpdates(Boolean(updated.event_email_updates));
+      setSuccess(
+        enabled
+          ? "Event announcement emails are now enabled for events you register for."
+          : "Event announcement emails are now switched off.",
+      );
+    } catch (err) {
+      setEventEmailUpdates(!enabled);
+      setError(readErrorMessage(err));
+    } finally {
+      setSavingEmailPreference(false);
+    }
+  }
 
   async function handlePasswordChange(event) {
     event.preventDefault();
@@ -138,7 +165,17 @@ export default function SettingsPage() {
             <h2>
               <Bell size={18} /> Notifications
             </h2>
-            <p className="dash-muted">Ticket confirmations, payment receipts and event updates arrive in your GateTix inbox.</p>
+            <p className="dash-muted">Ticket confirmations, payment receipts and event updates arrive in your GateTix inbox. Event announcement emails are optional.</p>
+            <label className="checkbox-row">
+              <input
+                type="checkbox"
+                checked={eventEmailUpdates}
+                disabled={savingEmailPreference}
+                onChange={handleEventEmailPreferenceChange}
+              />
+              Receive event announcement emails for events I register for
+            </label>
+            <p className="dash-muted">Only organisers of events you have registered for can send these updates. You can switch email updates off here at any time; your in-app notifications remain available.</p>
             <Link to="/notifications" className="dash-outline-button">
               Open notification centre
             </Link>

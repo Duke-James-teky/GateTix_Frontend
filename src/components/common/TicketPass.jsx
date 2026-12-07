@@ -1,4 +1,5 @@
 import { QRCodeSVG } from "qrcode.react";
+import { Link } from "react-router-dom";
 import { CalendarDays, MapPin } from "lucide-react";
 import BrandLogo from "./BrandLogo";
 import StatusBadge from "./StatusBadge";
@@ -11,6 +12,12 @@ export default function TicketPass({ ticket, holderName }) {
         <BrandLogo to={null} size="sm" className="ticket-brand" label="GateTix" />
         <StatusBadge status={ticket.status} />
       </div>
+
+      {ticket.event_poster_url && (
+        <div className="ticket-pass-event-art">
+          <img src={ticket.event_poster_url} alt={ticket.event_title ? `${ticket.event_title} poster` : "Event poster"} loading="lazy" />
+        </div>
+      )}
 
       <div className="ticket-pass-main">
         <div className="ticket-pass-info">
@@ -27,6 +34,13 @@ export default function TicketPass({ ticket, holderName }) {
               {[ticket.event_venue, ticket.event_city].filter(Boolean).join(", ") || "Venue to be confirmed"}
             </li>
           </ul>
+
+          {ticket.event_instructions && (
+            <div className="ticket-pass-instructions">
+              <strong>Important event instructions</strong>
+              <p>{ticket.event_instructions}</p>
+            </div>
+          )}
 
           <div className="ticket-pass-grid">
             <div>
@@ -71,6 +85,7 @@ export default function TicketPass({ ticket, holderName }) {
 
       <div className="ticket-pass-footer">
         <span>Non-transferable · One entry per ticket</span>
+        {ticket.event_id ? <Link to={`/events/${ticket.event_id}`}>View event details</Link> : null}
         <span className="mono">{ticket.code.slice(0, 8).toUpperCase()}</span>
       </div>
     </article>

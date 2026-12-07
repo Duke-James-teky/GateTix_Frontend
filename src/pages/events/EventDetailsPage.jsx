@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   ArrowRight,
@@ -37,10 +37,13 @@ export default function EventDetailsPage() {
   usePageTitle("Event details");
   const { eventId } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { isAuthenticated, user } = useAuth();
+  const referralCode = searchParams.get("ref")?.trim();
 
   const [selectedTierId, setSelectedTierId] = useState(null);
   const [quantity, setQuantity] = useState(1);
+  const [registrationAnswers, setRegistrationAnswers] = useState([{}]);
   const [waitlistOpen, setWaitlistOpen] = useState(false);
   const [waitlistTierId, setWaitlistTierId] = useState(null);
   const [waitlistForm, setWaitlistForm] = useState({ name: "", email: "" });
@@ -63,6 +66,21 @@ export default function EventDetailsPage() {
   );
 
   const totalMinor = selectedTier ? selectedTier.price_minor * quantity : 0;
+  const registrationFields = event?.registration_fields || [];
+
+  useEffect(() => {
+    setRegistrationAnswers((current) =>
+      Array.from({ length: quantity }, (_, index) => current[index] || {})
+    );
+  }, [quantity]);
+
+  function updateRegistrationAnswer(attendeeIndex, fieldId, value) {
+    setRegistrationAnswers((current) => {
+      const next = Array.from({ length: quantity }, (_, index) => current[index] || {});
+      next[attendeeIndex] = { ...next[attendeeIndex], [fieldId]: value };
+      return next;
+    });
+  }
   const past = event ? isEventPast(event.starts_at) : false;
   const external = Boolean(event?.is_external);
   const tiers = event?.tiers || [];
@@ -81,12 +99,20 @@ export default function EventDetailsPage() {
       return;
     }
     if (!isAuthenticated) {
-      navigate(`/login?next=/events/${eventId}`);
+      const next = `/events/${eventId}${window.location.search}`;
+      navigate(`/login?next=${encodeURIComponent(next)}`);
       return;
     }
     setCheckingOut(true);
     try {
-      const order = await orderService.create({ tier_id: selectedTier.id, quantity });
+      const order = await orderService.create({
+        tier_id: selectedTier.id,
+        quantity,
+        ...(registrationFields.length
+          ? { registration_answers: registrationAnswers.slice(0, quantity) }
+          : {}),
+        ...(referralCode ? { referral_code: referralCode } : {}),
+      });
       if (order.status === "paid") {
         navigate(`/my-tickets?order=${order.id}`);
         return;
@@ -226,7 +252,28 @@ export default function EventDetailsPage() {
               </span>
             </div>
 
+            {event.short_description && <p className="event-short-description">{event.short_description}</p>}
             <p className="event-description">{event.description}</p>
+            {(event.highlights || []).length > 0 && (
+              <div className="event-highlights">
+                <h3>Event highlights</h3>
+                <ul>{event.highlights.map((item) => <li key={item}>{item}</li>)}</ul>
+              </div>
+            )}
+            {event.instructions && (
+              <div className="event-instructions">
+                <h3>Important instructions</h3>
+                <p>{event.instructions}</p>
+              </div>
+            )}
+            {(event.contact_name || event.contact_email || event.contact_phone) && (
+              <div className="event-contact">
+                <h3>Event contact</h3>
+                {event.contact_name && <p>{event.contact_name}</p>}
+                {event.contact_email && <p><a href={`mailto:${event.contact_email}`}>{event.contact_email}</a></p>}
+                {event.contact_phone && <p><a href={`tel:${event.contact_phone}`}>{event.contact_phone}</a></p>}
+              </div>
+            )}
 
             {actionError && <Alert tone="error">{actionError}</Alert>}
 
@@ -301,11 +348,89 @@ export default function EventDetailsPage() {
                           onSelect={() => {
                             setSelectedTierId(tier.id);
                             setQuantity(1);
+                            setRegistrationAnswers([{}]);
                           }}
                           onQuantityChange={setQuantity}
                         />
                       ))}
                     </div>
+
+                    {selectedTier && registrationFields.length > 0 && (
+                      <section className="panel" style={{ marginTop: 18 }}>
+                        <h3>Attendee registration details</h3>
+                        <p className="muted">Complete a separate form for each of the {quantity} ticket{quantity === 1 ? "" : "s"}.</p>
+                        {!isAuthenticated ? (
+                          <Alert tone="info">
+                            Sign in before entering attendee details.{" "}
+                            <Link to={`/login?next=${encodeURIComponent(`/events/${eventId}${window.location.search}`)}`} className="text-link">
+                              Sign in to continue
+                            </Link>
+                          </Alert>
+                        ) : (
+                          <div className="form-grid">
+                            {registrationAnswers.map((answers, attendeeIndex) => (
+                              <div className="panel" key={attendeeIndex}>
+                                <h4>Ticket {attendeeIndex + 1}</h4>
+                                {registrationFields.map((field) => {
+                                  const value = answers[field.id] ?? (field.type === "multiple_choice" ? [] : "");
+                                  const fieldKey = `${attendeeIndex}-${field.id}`;
+                                  return (
+                                    <div className="field" key={field.id}>
+                                      <label htmlFor={fieldKey}>
+                                        {field.label}{field.required ? <span className="required-mark"> *</span> : ""}
+                                      </label>
+                                      {field.help_text && <p className="field-hint">{field.help_text}</p>}
+                                      {field.type === "long_text" ? (
+                                        <textarea id={fieldKey} rows={3} maxLength={2000} required={field.required} value={value} onChange={(e) => updateRegistrationAnswer(attendeeIndex, field.id, e.target.value)} />
+                                      ) : field.type === "dropdown" ? (
+                                        <select id={fieldKey} required={field.required} value={value} onChange={(e) => updateRegistrationAnswer(attendeeIndex, field.id, e.target.value)}>
+                                          <option value="">Select an option</option>
+                                          {(field.options || []).map((option) => <option value={option} key={option}>{option}</option>)}
+                                        </select>
+                                      ) : field.type === "multiple_choice" ? (
+                                        <div style={{ display: "grid", gap: 8 }}>
+                                          {(field.options || []).map((option) => (
+                                            <label className="checkbox-row" key={option}>
+                                              <input
+                                                type="checkbox"
+                                                checked={value.includes(option)}
+                                                onChange={(e) => {
+                                                  const next = e.target.checked
+                                                    ? [...value, option]
+                                                    : value.filter((selected) => selected !== option);
+                                                  updateRegistrationAnswer(attendeeIndex, field.id, next);
+                                                }}
+                                              />
+                                              {option}
+                                            </label>
+                                          ))}
+                                          {field.required && value.length === 0 && <small className="muted">Choose at least one option.</small>}
+                                        </div>
+                                      ) : (
+                                        <input
+                                          id={fieldKey}
+                                          type={field.type === "short_text" ? "text" : field.type === "phone" ? "tel" : field.type}
+                                          maxLength={field.type === "short_text" ? 200 : undefined}
+                                          required={field.required}
+                                          value={value}
+                                          onChange={(e) => updateRegistrationAnswer(
+                                            attendeeIndex,
+                                            field.id,
+                                            field.type === "number" && e.target.value !== ""
+                                              ? Number(e.target.value)
+                                              : e.target.value
+                                          )}
+                                        />
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </section>
+                    )}
 
                     {selectedTier && (
                       <div className="booking-summary">
@@ -388,6 +513,19 @@ export default function EventDetailsPage() {
           </div>
         </div>
       </section>
+
+      {!external && (event.gallery_urls || []).length > 0 && (
+        <section className="container section" aria-label="More event photos">
+          <div className="home-section-head"><div><span className="section-kicker">EVENT PHOTOS</span><h2>More from this event</h2></div></div>
+          <div className="event-grid">
+            {event.gallery_urls.map((url, index) => (
+              <figure className="event-card" key={url} style={{ margin: 0 }}>
+                <img src={url} alt={`${event.title} photo ${index + 1}`} loading="lazy" style={{ display: "block", width: "100%", aspectRatio: "16 / 10", objectFit: "cover" }} />
+              </figure>
+            ))}
+          </div>
+        </section>
+      )}
 
       {related && related.length > 0 && (
         <section className="container section">

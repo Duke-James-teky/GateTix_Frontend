@@ -967,3 +967,43 @@ body:has(.dash-app) { min-width: 0; }
   font-size: 11px;
   line-height: 1.5;
 }
+
+
+/* Readability refinement — consistent DM Sans across the signed-in experience. */
+.dash-app {
+  font-family: "DM Sans", system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.dash-app h1,
+.dash-app h2,
+.dash-app h3,
+.dash-app h4 {
+  font-family: "DM Sans", system-ui, sans-serif;
+  letter-spacing: -0.025em;
+}
+
+.dash-app small {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.dash-app :is(
+  .dash-nav-count,
+  .dash-premium p,
+  .dash-sidebar-user-info span,
+  .dash-stat-label,
+  .dash-stat-note,
+  .dash-featured-date small,
+  .dash-confirmed,
+  .dash-upcoming-info span,
+  .dash-pill,
+  .dash-rec-meta,
+  .dash-activity-text small,
+  .dash-eyebrow,
+  .dash-bottom-link,
+  .dash-field small
+) {
+  font-size: 12px;
+}

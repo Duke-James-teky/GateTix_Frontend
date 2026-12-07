@@ -195,16 +195,44 @@ export function initials(name = "") {
 }
 
 export const EVENT_CATEGORIES = [
-  { value: "music", label: "Music", icon: "Music2" },
-  { value: "nightlife", label: "Nightlife", icon: "Sparkles" },
-  { value: "business", label: "Business", icon: "Briefcase" },
-  { value: "technology", label: "Technology", icon: "Cpu" },
-  { value: "arts", label: "Arts & Culture", icon: "Palette" },
-  { value: "sports", label: "Sports", icon: "Trophy" },
-  { value: "food", label: "Food & Drink", icon: "Coffee" },
-  { value: "community", label: "Community", icon: "HeartHandshake" },
-  { value: "education", label: "Education", icon: "GraduationCap" },
+  { value: "concerts", label: "Concerts and Music Events", icon: "Music2" },
+  { value: "festivals", label: "Festivals and Carnivals", icon: "Sparkles" },
+  { value: "conferences", label: "Conferences and Summits", icon: "Presentation" },
+  { value: "workshops", label: "Workshops and Training", icon: "BookOpen" },
+  { value: "seminars", label: "Seminars and Educational Programmes", icon: "GraduationCap" },
+  { value: "parties", label: "Parties and Social Gatherings", icon: "PartyPopper" },
+  { value: "sports", label: "Sports and Competitions", icon: "Trophy" },
+  { value: "religious", label: "Religious Programmes", icon: "Church" },
+  { value: "networking", label: "Networking and Business Events", icon: "BriefcaseBusiness" },
+  { value: "exhibitions", label: "Exhibitions and Trade Fairs", icon: "Palette" },
+  { value: "community", label: "Community and Charity Events", icon: "HeartHandshake" },
+  { value: "culture", label: "Entertainment and Cultural Events", icon: "Drama" },
+  { value: "campus", label: "School and Campus Events", icon: "GraduationCap" },
   { value: "other", label: "Other", icon: "CalendarDays" },
+  { value: "music", label: "Music (legacy)", icon: "Music2" },
+  { value: "nightlife", label: "Nightlife (legacy)", icon: "Sparkles" },
+  { value: "business", label: "Business (legacy)", icon: "Briefcase" },
+  { value: "technology", label: "Technology (legacy)", icon: "Cpu" },
+  { value: "arts", label: "Arts and Culture (legacy)", icon: "Palette" },
+  { value: "food", label: "Food and Drink (legacy)", icon: "Coffee" },
+  { value: "education", label: "Education (legacy)", icon: "GraduationCap" },
+];
+
+export const EVENT_TYPES = [
+  { value: "concerts_music", label: "Concerts and Music Events" },
+  { value: "festivals_carnivals", label: "Festivals and Carnivals" },
+  { value: "conferences_summits", label: "Conferences and Summits" },
+  { value: "workshops_training", label: "Workshops and Training" },
+  { value: "seminars_education", label: "Seminars and Educational Programmes" },
+  { value: "parties_social", label: "Parties and Social Gatherings" },
+  { value: "sports_competitions", label: "Sports and Competitions" },
+  { value: "religious_programmes", label: "Religious Programmes" },
+  { value: "networking_business", label: "Networking and Business Events" },
+  { value: "exhibitions_trade_fairs", label: "Exhibitions and Trade Fairs" },
+  { value: "community_charity", label: "Community and Charity Events" },
+  { value: "entertainment_cultural", label: "Entertainment and Cultural Events" },
+  { value: "school_campus", label: "School and Campus Events" },
+  { value: "other", label: "Other" },
 ];
 
 export function categoryLabel(value) {
