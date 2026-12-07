@@ -137,6 +137,9 @@ export function formatDateRange(startValue, endValue) {
   const end = toDate(endValue);
   if (!start) return "Date to be announced";
   if (!end) return formatEventDate(startValue);
+  const startDay = watFormat(start, { year: "numeric", month: "2-digit", day: "2-digit" });
+  const endDay = watFormat(end, { year: "numeric", month: "2-digit", day: "2-digit" });
+  if (startDay === endDay) return formatEventDate(startValue);
   return `${watFormat(start, { day: "numeric", month: "short" })} – ${watFormat(end, { day: "numeric", month: "short", year: "numeric" })}`;
 }
 
