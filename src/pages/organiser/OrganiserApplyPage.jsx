@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { createElement, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowRight, Building2, ClipboardCheck, Globe2, MapPin, ShieldCheck, Users } from "lucide-react";
 import { organiserService } from "../../services/gateTix";
@@ -30,7 +30,7 @@ function SectionTitle({ number, title, description, icon: Icon }) {
   return (
     <div className="organiser-form-section-title">
       <span className="organiser-form-number">{number}</span>
-      <span className="organiser-form-section-icon"><Icon size={18} /></span>
+      <span className="organiser-form-section-icon">{createElement(Icon, { size: 18 })}</span>
       <div><h2>{title}</h2><p>{description}</p></div>
     </div>
   );
