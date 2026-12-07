@@ -3373,3 +3373,19 @@ body,
 .contact-grid {
   grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
 }
+
+.event-card-image-note {
+  position: absolute;
+  z-index: 3;
+  top: 10px;
+  right: 10px;
+  padding: 5px 8px;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 999px;
+  background: rgba(6,10,20,.75);
+  color: rgba(255,255,255,.9);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .02em;
+  backdrop-filter: blur(8px);
+}
