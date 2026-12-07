@@ -9,7 +9,6 @@ import {
 } from "lucide-react";
 import {
   categoryLabel,
-  formatEventDate,
   formatEventDayPart,
   formatDateRange,
   formatMoney,
@@ -19,7 +18,6 @@ import {
 } from "../../utils/format";
 import { eventAlt, eventImage } from "../../utils/eventMedia";
 import { categoryIcon } from "../../utils/categories";
-
 
 export function EventCard({ event, featured = false, editorial = false }) {
   const Icon = categoryIcon(event.category);
