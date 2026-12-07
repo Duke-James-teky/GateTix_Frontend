@@ -130,11 +130,11 @@ function OrganiserApplicationDetails({ application }) {
   return (
     <details className="admin-application-details">
       <summary>Review full application</summary>
-      <div className="admin-application-details-grid">
+      <div className="admin-email-config-grid">
         {items.filter(([, value]) => Boolean(value)).map(([label, value]) => {
           const isNarrative = ["Previous events", "Plans for GateTix"].includes(label);
           return (
-            <div className="admin-application-detail" key={label}>
+            <div className="admin-email-config-item" key={label}>
               <span>{label}</span>
               <strong>{isNarrative ? value : (Array.isArray(value) ? value.map(prettyValue).join(", ") : prettyValue(value))}</strong>
             </div>
@@ -148,7 +148,7 @@ function OrganiserApplicationDetails({ application }) {
             ))}</div>
           </div>
         )}
-        <div className="admin-application-detail">
+        <div className="admin-email-config-item">
           <span>Accuracy declaration</span>
           <strong>{details.accepted_terms ? "Confirmed" : "Not recorded"}</strong>
         </div>
@@ -1071,24 +1071,24 @@ export default function AdminPage() {
                           title="Provider readiness"
                           description="These checks confirm that the expected setting names have non-empty values. They do not reveal or validate secret contents."
                         />
-                        <div className="admin-application-details-grid">
-                          <div className="admin-application-detail">
+                        <div className="admin-email-config-grid">
+                          <div className="admin-email-config-item">
                             <span>Brevo API key</span>
                             <strong>{emailStatus.brevo?.api_key_present ? "Present" : "Missing"}</strong>
                           </div>
-                          <div className="admin-application-detail">
+                          <div className="admin-email-config-item">
                             <span>Brevo sender address</span>
                             <strong>{emailStatus.brevo?.sender_email_present ? "Present" : "Missing"}</strong>
                           </div>
-                          <div className="admin-application-detail">
+                          <div className="admin-email-config-item">
                             <span>SMTP username</span>
                             <strong>{emailStatus.smtp?.username_present ? "Present" : "Missing"}</strong>
                           </div>
-                          <div className="admin-application-detail">
+                          <div className="admin-email-config-item">
                             <span>SMTP password</span>
                             <strong>{emailStatus.smtp?.password_present ? "Present" : "Missing"}</strong>
                           </div>
-                          <div className="admin-application-detail">
+                          <div className="admin-email-config-item">
                             <span>SMTP from address</span>
                             <strong>{emailStatus.smtp?.from_address_present ? "Present" : "Missing"}</strong>
                           </div>
@@ -1110,7 +1110,7 @@ export default function AdminPage() {
                           </button>
                           <span className="admin-result-count">Recipient: {user.email}</span>
                         </div>
-                        <p className="admin-footnote">
+                        <p className="admin-email-note">
                           A successful test means the provider accepted the message for delivery. It does not guarantee inbox placement; also check spam and sender-domain authentication.
                         </p>
                         {emailTestResult && (
