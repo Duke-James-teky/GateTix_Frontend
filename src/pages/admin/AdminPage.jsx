@@ -104,7 +104,7 @@ function OrganiserApplicationDetails({ application }) {
   const details = application.application_details || {};
   const prettyValue = (value) => String(value || "")
     .replace(/_/g, " ")
-    .replace(/\\b\\w/g, (letter) => letter.toUpperCase());
+    .replace(/\b\w/g, (letter) => letter.toUpperCase());
   const items = [
     ["Primary contact", details.contact_name],
     ["Role", details.contact_role],
