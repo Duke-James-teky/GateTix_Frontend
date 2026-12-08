@@ -12,7 +12,7 @@ export function Field({ label, hint, error, required, htmlFor, children, classNa
       )}
       {children}
       {hint && !error && <p className="field-hint">{hint}</p>}
-      {error && <p className="field-error">{error}</p>}
+      {error && <p className="field-error" role="alert">{error}</p>}
     </div>
   );
 }
@@ -23,7 +23,7 @@ export function TextInput({ label, hint, error, required, id, type = "text", ...
 
   return (
     <Field label={label} hint={hint} error={error} required={required} htmlFor={fieldId}>
-      <input id={fieldId} type={type} className={error ? "input-error" : ""} {...props} />
+      <input id={fieldId} type={type} required={required} aria-invalid={error ? "true" : undefined} className={error ? "input-error" : ""} {...props} />
     </Field>
   );
 }
@@ -39,6 +39,8 @@ export function PasswordInput({ label, hint, error, required, id, ...props }) {
         <input
           id={fieldId}
           type={visible ? "text" : "password"}
+          required={required}
+          aria-invalid={error ? "true" : undefined}
           className={error ? "input-error" : ""}
           {...props}
         />
@@ -61,7 +63,7 @@ export function SelectInput({ label, hint, error, required, id, children, ...pro
 
   return (
     <Field label={label} hint={hint} error={error} required={required} htmlFor={fieldId}>
-      <select id={fieldId} className={`select${error ? " input-error" : ""}`} {...props}>
+      <select id={fieldId} required={required} aria-invalid={error ? "true" : undefined} className={`select${error ? " input-error" : ""}`} {...props}>
         {children}
       </select>
     </Field>
@@ -74,7 +76,7 @@ export function TextareaInput({ label, hint, error, required, id, ...props }) {
 
   return (
     <Field label={label} hint={hint} error={error} required={required} htmlFor={fieldId}>
-      <textarea id={fieldId} className={error ? "input-error" : ""} {...props} />
+      <textarea id={fieldId} required={required} aria-invalid={error ? "true" : undefined} className={error ? "input-error" : ""} {...props} />
     </Field>
   );
 }
