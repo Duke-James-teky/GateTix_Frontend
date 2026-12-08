@@ -17,6 +17,27 @@ const EVENT_INTERESTS = [
   ["other", "Other events"],
 ];
 
+const MIN_PAST_EVENTS_LENGTH = 10;
+const MIN_ABOUT_EVENTS_LENGTH = 30;
+
+function getApplicationFieldErrors(error) {
+  const details = error.response?.data?.detail;
+  if (!Array.isArray(details)) return {};
+
+  const fieldErrors = {};
+  for (const item of details) {
+    const location = Array.isArray(item?.loc) ? item.loc : [];
+    const field = location[location.length - 1];
+    if (field === "past_events") {
+      fieldErrors.past_events = "Please add at least 10 characters describing your previous events or relevant experience.";
+    }
+    if (field === "about_events") {
+      fieldErrors.about_events = "Please add at least 30 characters explaining what you plan to bring to GateTix.";
+    }
+  }
+  return fieldErrors;
+}
+
 const INITIAL_FORM = {
   organisation_name: "", organisation_type: "event_company", registration_status: "registered",
   contact_name: "", contact_role: "", contact_email: "", contact_phone: "",
@@ -42,6 +63,7 @@ export default function OrganiserApplyPage() {
     ...INITIAL_FORM, contact_name: user?.name || "", contact_email: user?.email || "",
   }));
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [existingApplication, setExistingApplication] = useState(null);
   const [checkingApplication, setCheckingApplication] = useState(true);
@@ -80,6 +102,12 @@ export default function OrganiserApplyPage() {
 
   function update(field, value) {
     setForm((current) => ({ ...current, [field]: value }));
+    setFieldErrors((current) => {
+      if (!current[field]) return current;
+      const next = { ...current };
+      delete next[field];
+      return next;
+    });
   }
 
   function toggleCategory(category) {
@@ -97,6 +125,19 @@ export default function OrganiserApplyPage() {
   async function handleSubmit(event) {
     event.preventDefault();
     setError("");
+
+    const pastEventsLength = form.past_events.trim().length;
+    const aboutEventsLength = form.about_events.trim().length;
+    const nextFieldErrors = {};
+    if (pastEventsLength < MIN_PAST_EVENTS_LENGTH) {
+      nextFieldErrors.past_events = `Please add at least ${MIN_PAST_EVENTS_LENGTH} characters describing your previous events or relevant experience. You have entered ${pastEventsLength}.`;
+    }
+    if (aboutEventsLength < MIN_ABOUT_EVENTS_LENGTH) {
+      nextFieldErrors.about_events = `Please add at least ${MIN_ABOUT_EVENTS_LENGTH} characters explaining what you plan to bring to GateTix. You have entered ${aboutEventsLength}.`;
+    }
+    setFieldErrors(nextFieldErrors);
+    if (Object.keys(nextFieldErrors).length) return;
+
     if (!form.event_categories.length) {
       setError("Choose at least one type of event your organisation plans to host.");
       return;
@@ -118,7 +159,13 @@ export default function OrganiserApplyPage() {
       const application = await organiserService.apply(payload);
       setExistingApplication(application);
     } catch (err) {
-      setError(readErrorMessage(err));
+      const serverFieldErrors = getApplicationFieldErrors(err);
+      if (Object.keys(serverFieldErrors).length) {
+        setFieldErrors((current) => ({ ...current, ...serverFieldErrors }));
+        setError("Please review the highlighted fields and try again.");
+      } else {
+        setError(readErrorMessage(err));
+      }
     } finally {
       setSubmitting(false);
     }
@@ -297,8 +344,28 @@ export default function OrganiserApplyPage() {
               <option value="not_sure">Not sure yet</option>
             </SelectInput>
           </div>
-          <TextareaInput label="Previous events or relevant experience" required minLength={10} maxLength={1500} rows={4} placeholder="Mention events you have hosted, supported or helped manage. New organisers can describe relevant experience." value={form.past_events} onChange={(event) => update("past_events", event.target.value)} />
-          <TextareaInput label="What are you planning to bring to GateTix?" required minLength={30} maxLength={1800} rows={5} placeholder="Describe the kind of events you plan to publish, your audience and how you intend to run them responsibly." value={form.about_events} onChange={(event) => update("about_events", event.target.value)} />
+          <TextareaInput
+            label="Previous events or relevant experience"
+            required
+            maxLength={1500}
+            rows={4}
+            placeholder="Mention events you have hosted, supported or helped manage. New organisers can describe relevant experience."
+            hint={`${form.past_events.trim().length}/1500 characters · at least 10 required`}
+            error={fieldErrors.past_events}
+            value={form.past_events}
+            onChange={(event) => update("past_events", event.target.value)}
+          />
+          <TextareaInput
+            label="What are you planning to bring to GateTix?"
+            required
+            maxLength={1800}
+            rows={5}
+            placeholder="Describe the kind of events you plan to publish, your audience and how you intend to run them responsibly."
+            hint={`${form.about_events.trim().length}/1800 characters · at least 30 required`}
+            error={fieldErrors.about_events}
+            value={form.about_events}
+            onChange={(event) => update("about_events", event.target.value)}
+          />
         </div>
 
         <div className="organiser-form-declaration">
